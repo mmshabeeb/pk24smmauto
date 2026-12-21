@@ -1,0 +1,24 @@
+{$APP_DOMAIN} {
+  encode gzip
+
+  # API reverse proxy
+  handle /api/* {
+    reverse_proxy api:3000
+  }
+
+  handle /health {
+    reverse_proxy api:3000
+  }
+
+  # Public media served from MinIO bucket (replace with Cloudflare R2 URL if external)
+  handle_path /media/* {
+    reverse_proxy minio:9000
+  }
+
+  # Flutter Web SPA static build
+  handle {
+    root * /srv/web
+    try_files {path} /index.html
+    file_server
+  }
+}

@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="ml">
+<head>
+  <meta charset="UTF-8" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: {{WIDTH}}px;
+      height: {{HEIGHT}}px;
+      overflow: hidden;
+      font-family: "Noto Sans Malayalam", "Lohit Malayalam", "DejaVu Sans", sans-serif;
+      background: {{PRIMARY_COLOR}};
+    }
+    .canvas {
+      position: relative;
+      width: {{WIDTH}}px;
+      height: {{HEIGHT}}px;
+      background-image: url("{{BG_IMAGE_URL}}");
+      background-size: cover;
+      background-position: center;
+    }
+    .scrim {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        180deg,
+        rgba(11, 19, 43, 0.38) 0%,
+        rgba(11, 19, 43, 0.12) 32%,
+        rgba(11, 19, 43, 0.78) 62%,
+        rgba(11, 19, 43, 0.96) 100%
+      );
+    }
+    .top-bar {
+      position: absolute;
+      top: 48px;
+      left: 52px;
+      right: 52px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    .brand img {
+      height: 58px;
+      width: auto;
+      object-fit: contain;
+    }
+    .brand-wordmark {
+      font-size: 32px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      color: #FFFFFF;
+      text-transform: uppercase;
+      background: rgba(11, 19, 43, 0.72);
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      padding: 8px 18px;
+      border-radius: 10px;
+    }
+    .badge {
+      display: inline-block;
+      background: {{ACCENT_COLOR}};
+      color: #FFFFFF;
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: 1.5px;
+      padding: 10px 22px;
+      border-radius: 6px;
+      text-transform: uppercase;
+    }
+    .content {
+      position: absolute;
+      left: 56px;
+      right: 56px;
+      bottom: 64px;
+    }
+    .accent-rule {
+      width: 96px;
+      height: 8px;
+      background: {{ACCENT_COLOR}};
+      border-radius: 4px;
+      margin-bottom: 24px;
+    }
+    .headline {
+      color: #FFFFFF;
+      font-size: {{HEADLINE_SIZE}}px;
+      font-weight: 800;
+      line-height: 1.24;
+      margin-bottom: 20px;
+      text-shadow: 0 4px 18px rgba(0, 0, 0, 0.55);
+      word-break: break-word;
+    }
+    .subheadline {
+      color: rgba(255, 255, 255, 0.88);
+      font-size: 28px;
+      font-weight: 500;
+      line-height: 1.42;
+      margin-bottom: 30px;
+    }
+    .footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-top: 1px solid rgba(255, 255, 255, 0.22);
+      padding-top: 18px;
+      color: rgba(255, 255, 255, 0.72);
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: 0.6px;
+    }
+  </style>
+</head>
+<body>
+  <div class="canvas">
+    <div class="scrim"></div>
+    <div class="top-bar">
+      <div class="brand">
+        {{LOGO_HTML}}
+      </div>
+      <div class="badge">{{CATEGORY_BADGE}}</div>
+    </div>
+    <div class="content">
+      <div class="accent-rule"></div>
+      <h1 class="headline">{{HEADLINE}}</h1>
+      <p class="subheadline">{{SUBHEADLINE}}</p>
+      <div class="footer">
+        <span>{{BRAND_NAME}}</span>
+        <span>{{SOURCE_TAG}}</span>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

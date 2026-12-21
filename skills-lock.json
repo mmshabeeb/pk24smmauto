@@ -1,0 +1,19 @@
+{
+  "skills": {
+    "free-api-discovery": {
+      "commit": "4aa004da461d820f4ea5499e58eb8d196cf99016",
+      "computedHash": "00c261818a1a76c4d5c6b7372b699f158e7e5bd1e99481bc41ecc27e70fede68",
+      "skillPath": "community/clawhub/f/free-api-discovery/SKILL.md",
+      "source": "Lord1Egypt/awesome-skill-forge",
+      "sourceType": "github"
+    },
+    "popular-api-fetcher": {
+      "commit": "22a7c2f6fc2fa2c768a277f30dfd9fb37fbe421e",
+      "computedHash": "35e5701fae2327c696688ee271ab7b8d05709b13b95785413d3234217d706c2b",
+      "skillPath": "api-skill/popular-api-fetcher/SKILL.md",
+      "source": "LambdaTest/agent-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

@@ -1,0 +1,478 @@
+import 'package:flutter/material.dart';
+import '../../core/api_client.dart';
+
+class StudioScreen extends StatefulWidget {
+  const StudioScreen({super.key});
+
+  @override
+  State<StudioScreen> createState() => _StudioScreenState();
+}
+
+class _StudioScreenState extends State<StudioScreen> {
+  List<dynamic> _posts = [];
+  Map<String, dynamic>? _selected;
+  List<dynamic> _publishLogs = [];
+  bool _loading = false;
+  bool _rewriting = false;
+  bool _rendering = false;
+  String _rewriteProvider = 'auto_free';
+  String _imageSource = 'original'; // 'original' | 'auto_free' | 'pollinations' | 'gemini' | 'openai'
+  String _designMode = 'preset'; // 'preset' | 'claude_preset' | 'ai_fresh'
+
+  final _badgeCtrl = TextEditingController();
+  final _headlineCtrl = TextEditingController();
+  final _subCtrl = TextEditingController();
+  final _captionCtrl = TextEditingController();
+  final _xCtrl = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPosts();
+  }
+
+  Future<void> _loadPosts() async {
+    setState(() => _loading = true);
+    try {
+      final res = await ApiClient.instance.getJson('/api/v1/posts?limit=30');
+      final items = (res['items'] as List<dynamic>? ?? []);
+      setState(() {
+        _posts = items;
+        if (_selected == null && items.isNotEmpty) {
+          _selectPost(items.first as Map<String, dynamic>);
+        } else if (_selected != null) {
+          final match = items.cast<Map<String, dynamic>>().where((p) => p['id'] == _selected!['id']);
+          if (match.isNotEmpty) _selectPost(match.first);
+        }
+      });
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _selectPost(Map<String, dynamic> post) async {
+    setState(() {
+      _selected = post;
+      _badgeCtrl.text = post['category_badge']?.toString() ?? 'പ്രധാന വാർത്ത';
+      _headlineCtrl.text = post['poster_headline']?.toString() ?? '';
+      _subCtrl.text = post['poster_subheadline']?.toString() ?? '';
+      _captionCtrl.text = post['social_caption']?.toString() ?? '';
+      _xCtrl.text = post['x_post_text']?.toString() ?? '';
+    });
+    try {
+      final logRes = await ApiClient.instance.getJson('/api/v1/posts/${post['id']}/publish-status');
+      if (mounted) setState(() => _publishLogs = (logRes['items'] as List<dynamic>? ?? []));
+    } catch (_) {}
+  }
+
+  /// Step 1: Rewrite copy specifically for Prime Kerala 24x7 News with NO original reference
+  Future<void> _step1Rewrite() async {
+    if (_selected == null) return;
+    setState(() => _rewriting = true);
+    try {
+      final updated = await ApiClient.instance.postJson('/api/v1/posts/${_selected!['id']}/rewrite', {
+        'ai_provider': _rewriteProvider,
+      });
+      if (mounted) {
+        await _selectPost(updated);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Step 1 done via ${updated['ai_provider'] ?? _rewriteProvider}!'),
+          ),
+        );
+      }
+      await _loadPosts();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Rewrite failed: $e')));
+    } finally {
+      if (mounted) setState(() => _rewriting = false);
+    }
+  }
+
+  /// Step 2: Regenerate 1080x1350 branded PK24 poster using original news image or AI image + regenerated text
+  Future<void> _step2RegeneratePoster() async {
+    if (_selected == null) return;
+    setState(() => _rendering = true);
+    try {
+      final updated = await ApiClient.instance.postJson('/api/v1/posts/${_selected!['id']}/regenerate', {
+        'mode': 'render',
+        'image_source': _imageSource,
+        'design_mode': _designMode,
+        'category_badge': _badgeCtrl.text.trim(),
+        'poster_headline': _headlineCtrl.text.trim(),
+        'poster_subheadline': _subCtrl.text.trim(),
+        'social_caption': _captionCtrl.text.trim(),
+        'x_post_text': _xCtrl.text.trim(),
+      });
+      if (mounted) {
+        await _selectPost(updated);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Step 2 done! Visual: ${updated['image_provider'] ?? _imageSource} • Design: ${updated['design_mode'] ?? _designMode}',
+            ),
+          ),
+        );
+      }
+      await _loadPosts();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Poster render failed: $e')));
+    } finally {
+      if (mounted) setState(() => _rendering = false);
+    }
+  }
+
+  Future<void> _saveCopy() async {
+    if (_selected == null) return;
+    await ApiClient.instance.patchJson('/api/v1/posts/${_selected!['id']}', {
+      'category_badge': _badgeCtrl.text.trim(),
+      'poster_headline': _headlineCtrl.text.trim(),
+      'poster_subheadline': _subCtrl.text.trim(),
+      'social_caption': _captionCtrl.text.trim(),
+      'x_post_text': _xCtrl.text.trim(),
+    });
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Draft saved')));
+    await _loadPosts();
+  }
+
+  Future<void> _openPublishDialog() async {
+    if (_selected == null) return;
+    final selectedPlatforms = {'instagram', 'facebook', 'x', 'threads'};
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => AlertDialog(
+          title: const Text('Publish to Platforms'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: ['instagram', 'facebook', 'x', 'threads']
+                .map(
+                  (p) => CheckboxListTile(
+                    value: selectedPlatforms.contains(p),
+                    title: Text(p.toUpperCase()),
+                    onChanged: (v) {
+                      setModalState(() {
+                        if (v == true) {
+                          selectedPlatforms.add(p);
+                        } else {
+                          selectedPlatforms.remove(p);
+                        }
+                      });
+                    },
+                  ),
+                )
+                .toList(),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+            FilledButton(
+              onPressed: selectedPlatforms.isEmpty ? null : () => Navigator.pop(ctx, true),
+              child: const Text('Publish Now'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (confirmed != true) return;
+    await ApiClient.instance.postJson('/api/v1/posts/${_selected!['id']}/publish', {
+      'platforms': selectedPlatforms.toList(),
+    });
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Publishing queued!')));
+    await _selectPost(_selected!);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('AI Poster Studio — Prime Kerala 24x7'),
+        actions: [
+          IconButton(onPressed: _loadPosts, icon: const Icon(Icons.refresh)),
+        ],
+      ),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _posts.isEmpty
+              ? const Center(child: Text('No generated posts yet. Approve a story in the Feed tab.'))
+              : Row(
+                  children: [
+                    SizedBox(
+                      width: 280,
+                      child: ListView.builder(
+                        padding: const EdgeInsets.all(12),
+                        itemCount: _posts.length,
+                        itemBuilder: (ctx, i) {
+                          final p = _posts[i] as Map<String, dynamic>;
+                          final isSel = _selected?['id'] == p['id'];
+                          return Card(
+                            color: isSel ? const Color(0xFF1E293B) : null,
+                            margin: const EdgeInsets.only(bottom: 10),
+                            child: ListTile(
+                              title: Text(
+                                p['poster_headline']?.toString() ?? p['original_title']?.toString() ?? 'Untitled',
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                              ),
+                              subtitle: Text(
+                                '${p['status']} • v${p['version'] ?? 1}',
+                                style: const TextStyle(fontSize: 11),
+                              ),
+                              onTap: () => _selectPost(p),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                    const VerticalDivider(width: 1, color: Colors.white12),
+                    Expanded(
+                      child: _selected == null
+                          ? const Center(child: Text('Select a post'))
+                          : SingleChildScrollView(
+                              padding: const EdgeInsets.all(20),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  // Prominent 2-step workflow banner
+                                  Card(
+                                    color: const Color(0xFF0F1B35),
+                                    margin: const EdgeInsets.only(bottom: 20),
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(16),
+                                      child: Wrap(
+                                        spacing: 12,
+                                        runSpacing: 12,
+                                        crossAxisAlignment: WrapCrossAlignment.center,
+                                        children: [
+                                          SizedBox(
+                                            width: 225,
+                                            child: DropdownButtonFormField<String>(
+                                              value: _rewriteProvider,
+                                              isDense: true,
+                                              decoration: const InputDecoration(
+                                                labelText: 'Rewrite API',
+                                                contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                              ),
+                                              items: const [
+                                                DropdownMenuItem(value: 'auto_free', child: Text('Auto (Best Free API)')),
+                                                DropdownMenuItem(value: 'pollinations', child: Text('Pollinations (Free)')),
+                                                DropdownMenuItem(value: 'groq', child: Text('Groq (Free Key)')),
+                                                DropdownMenuItem(value: 'openrouter', child: Text('OpenRouter (:free)')),
+                                                DropdownMenuItem(value: 'gemini', child: Text('Gemini 2.5 (Free/Paid)')),
+                                                DropdownMenuItem(value: 'openai', child: Text('OpenAI GPT-4o (Paid)')),
+                                                DropdownMenuItem(value: 'anthropic', child: Text('Claude Sonnet (Paid)')),
+                                              ],
+                                              onChanged: (v) => setState(() => _rewriteProvider = v ?? 'auto_free'),
+                                            ),
+                                          ),
+                                          FilledButton.icon(
+                                            onPressed: _rewriting ? null : _step1Rewrite,
+                                            icon: _rewriting
+                                                ? const SizedBox(
+                                                    width: 16,
+                                                    height: 16,
+                                                    child: CircularProgressIndicator(strokeWidth: 2),
+                                                  )
+                                                : const Icon(Icons.auto_fix_high, size: 18),
+                                            label: const Text('Step 1: Rewrite'),
+                                            style: FilledButton.styleFrom(
+                                              backgroundColor: const Color(0xFF2563EB),
+                                              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                                            ),
+                                          ),
+                                          const Icon(Icons.arrow_forward, color: Colors.white38, size: 18),
+                                          SizedBox(
+                                            width: 225,
+                                            child: DropdownButtonFormField<String>(
+                                              value: _imageSource,
+                                              isDense: true,
+                                              decoration: const InputDecoration(
+                                                labelText: 'Poster Image API',
+                                                contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                              ),
+                                              items: const [
+                                                DropdownMenuItem(value: 'original', child: Text('Original News Photo')),
+                                                DropdownMenuItem(value: 'auto_free', child: Text('AI: Auto (Best Free)')),
+                                                DropdownMenuItem(value: 'pollinations', child: Text('AI: Pollinations (Free)')),
+                                                DropdownMenuItem(value: 'gemini', child: Text('AI: Gemini Imagen (Paid)')),
+                                                DropdownMenuItem(value: 'openai', child: Text('AI: OpenAI Image (Paid)')),
+                                              ],
+                                              onChanged: (v) => setState(() => _imageSource = v ?? 'original'),
+                                            ),
+                                          ),
+                                          SizedBox(
+                                            width: 240,
+                                            child: DropdownButtonFormField<String>(
+                                              value: _designMode,
+                                              isDense: true,
+                                              decoration: const InputDecoration(
+                                                labelText: 'Poster Design Mode',
+                                                contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                              ),
+                                              items: const [
+                                                DropdownMenuItem(value: 'preset', child: Text('Preset Template (PK24)')),
+                                                DropdownMenuItem(value: 'claude_preset', child: Text('Claude Design (Keep Preset)')),
+                                                DropdownMenuItem(value: 'ai_fresh', child: Text('AI Fresh Design (Creative)')),
+                                              ],
+                                              onChanged: (v) => setState(() => _designMode = v ?? 'preset'),
+                                            ),
+                                          ),
+                                          FilledButton.icon(
+                                            onPressed: _rendering ? null : _step2RegeneratePoster,
+                                            icon: _rendering
+                                                ? const SizedBox(
+                                                    width: 16,
+                                                    height: 16,
+                                                    child: CircularProgressIndicator(strokeWidth: 2),
+                                                  )
+                                                : const Icon(Icons.image_outlined, size: 18),
+                                            label: const Text('Step 2: Regenerate Poster'),
+                                            style: FilledButton.styleFrom(
+                                              backgroundColor: const Color(0xFF16A34A),
+                                              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                                            ),
+                                          ),
+                                          FilledButton.icon(
+                                            onPressed: _selected!['final_poster_url'] != null
+                                                ? _openPublishDialog
+                                                : null,
+                                            icon: const Icon(Icons.send, size: 16),
+                                            label: const Text('Publish'),
+                                            style: FilledButton.styleFrom(
+                                              backgroundColor: const Color(0xFFE11D48),
+                                              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                  Wrap(
+                                    spacing: 24,
+                                    runSpacing: 24,
+                                    crossAxisAlignment: WrapCrossAlignment.start,
+                                    children: [
+                                      SizedBox(
+                                        width: 380,
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                                          children: [
+                                            AspectRatio(
+                                              aspectRatio: 4 / 5,
+                                              child: Container(
+                                                decoration: BoxDecoration(
+                                                  color: const Color(0xFF111B33),
+                                                  borderRadius: BorderRadius.circular(14),
+                                                  border: Border.all(color: Colors.white12),
+                                                ),
+                                                clipBehavior: Clip.antiAlias,
+                                                child: _rendering
+                                                    ? const Center(
+                                                        child: Column(
+                                                          mainAxisSize: MainAxisSize.min,
+                                                          children: [
+                                                            CircularProgressIndicator(),
+                                                            SizedBox(height: 12),
+                                                            Text('Rendering 1080×1350 PK24 poster...'),
+                                                          ],
+                                                        ),
+                                                      )
+                                                    : _selected!['final_poster_url'] != null
+                                                        ? Image.network(
+                                                            _selected!['final_poster_url'].toString(),
+                                                            fit: BoxFit.cover,
+                                                            errorBuilder: (_, __, ___) => const Center(
+                                                              child: Text('Poster preview unavailable'),
+                                                            ),
+                                                          )
+                                                        : Center(
+                                                            child: Text(
+                                                              'Status: ${_selected!['status']}',
+                                                              style: const TextStyle(color: Colors.white60),
+                                                            ),
+                                                          ),
+                                              ),
+                                            ),
+                                            const SizedBox(height: 8),
+                                            Text(
+                                              'Uses original news photo + regenerated text + Prime Kerala 24x7 branding (no original source reference).',
+                                              style: TextStyle(fontSize: 11.5, color: Colors.white.withOpacity(0.55)),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      SizedBox(
+                                        width: 480,
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                                          children: [
+                                            TextField(
+                                              controller: _badgeCtrl,
+                                              decoration: const InputDecoration(labelText: 'Category Badge (Top Right)'),
+                                            ),
+                                            const SizedBox(height: 12),
+                                            TextField(
+                                              controller: _headlineCtrl,
+                                              decoration: const InputDecoration(labelText: 'Poster Headline (Malayalam)'),
+                                              maxLines: 3,
+                                            ),
+                                            const SizedBox(height: 12),
+                                            TextField(
+                                              controller: _subCtrl,
+                                              decoration: const InputDecoration(labelText: 'Poster Subheadline'),
+                                              maxLines: 2,
+                                            ),
+                                            const SizedBox(height: 12),
+                                            TextField(
+                                              controller: _captionCtrl,
+                                              decoration: const InputDecoration(
+                                                labelText: 'Instagram / FB / Threads Caption (No Original Reference)',
+                                              ),
+                                              maxLines: 6,
+                                            ),
+                                            const SizedBox(height: 12),
+                                            TextField(
+                                              controller: _xCtrl,
+                                              decoration: const InputDecoration(labelText: 'X (x.com) Text'),
+                                              maxLines: 3,
+                                            ),
+                                            const SizedBox(height: 12),
+                                            Align(
+                                              alignment: Alignment.centerRight,
+                                              child: OutlinedButton.icon(
+                                                onPressed: _saveCopy,
+                                                icon: const Icon(Icons.save_outlined, size: 18),
+                                                label: const Text('Save Draft'),
+                                              ),
+                                            ),
+                                            if (_publishLogs.isNotEmpty) ...[
+                                              const SizedBox(height: 20),
+                                              const Text('Publish Logs', style: TextStyle(fontWeight: FontWeight.bold)),
+                                              const SizedBox(height: 8),
+                                              ..._publishLogs.map((l) => ListTile(
+                                                    dense: true,
+                                                    contentPadding: EdgeInsets.zero,
+                                                    title: Text('${l['platform']} — ${l['status']}'.toUpperCase()),
+                                                    subtitle: Text(
+                                                      l['remote_url']?.toString() ??
+                                                          l['error_message']?.toString() ??
+                                                          '',
+                                                    ),
+                                                  )),
+                                            ],
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                    ),
+                  ],
+                ),
+    );
+  }
+}

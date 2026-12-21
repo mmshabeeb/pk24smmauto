@@ -18,6 +18,8 @@ class _StudioScreenState extends State<StudioScreen> {
   String _rewriteProvider = 'auto_free';
   String _imageSource = 'original'; // 'original' | 'auto_free' | 'pollinations' | 'gemini' | 'openai'
   String _designMode = 'preset'; // 'preset' | 'claude_preset' | 'ai_fresh'
+  final Map<String, int> _rewriteAttempts = {};
+  final Map<String, int> _posterAttempts = {};
 
   final _badgeCtrl = TextEditingController();
   final _headlineCtrl = TextEditingController();
@@ -67,19 +69,78 @@ class _StudioScreenState extends State<StudioScreen> {
     } catch (_) {}
   }
 
+  String _ordinal(int n) {
+    if (n % 100 >= 11 && n % 100 <= 13) return '${n}th';
+    switch (n % 10) {
+      case 1:
+        return '${n}st';
+      case 2:
+        return '${n}nd';
+      case 3:
+        return '${n}rd';
+      default:
+        return '${n}th';
+    }
+  }
+
+  Future<bool> _confirmRetryIfNeeded(String actionName, int nextTry) async {
+    if (nextTry < 3) return true;
+    final ord = _ordinal(nextTry);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Row(
+          children: [
+            const Icon(Icons.warning_amber_rounded, color: Colors.amber, size: 26),
+            const SizedBox(width: 10),
+            Text('Warning: $ord Try'),
+          ],
+        ),
+        content: Text(
+          'This is your $ord try to $actionName for this story.\n\n'
+          'Processing again will call the selected AI API fresh and may use additional free quota or paid credits.\n\n'
+          'Do you want to continue?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFD97706)),
+            child: Text('Proceed ($ord Try)'),
+          ),
+        ],
+      ),
+    );
+    return ok == true;
+  }
+
   /// Step 1: Rewrite copy specifically for Prime Kerala 24x7 News with NO original reference
   Future<void> _step1Rewrite() async {
     if (_selected == null) return;
-    setState(() => _rewriting = true);
+    final postId = _selected!['id'].toString();
+    final nextTry = (_rewriteAttempts[postId] ?? 0) + 1;
+    if (!await _confirmRetryIfNeeded('rewrite the news', nextTry)) return;
+
+    setState(() {
+      _rewriting = true;
+      _rewriteAttempts[postId] = nextTry;
+    });
     try {
-      final updated = await ApiClient.instance.postJson('/api/v1/posts/${_selected!['id']}/rewrite', {
+      final updated = await ApiClient.instance.postJson('/api/v1/posts/$postId/rewrite', {
         'ai_provider': _rewriteProvider,
+        'attempt': nextTry,
+        'nonce': DateTime.now().millisecondsSinceEpoch,
       });
       if (mounted) {
         await _selectPost(updated);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Step 1 done via ${updated['ai_provider'] ?? _rewriteProvider}!'),
+            content: Text(
+              'Step 1 (${_ordinal(nextTry)} try) done via ${updated['ai_provider'] ?? _rewriteProvider}!',
+            ),
           ),
         );
       }
@@ -94,12 +155,21 @@ class _StudioScreenState extends State<StudioScreen> {
   /// Step 2: Regenerate 1080x1350 branded PK24 poster using original news image or AI image + regenerated text
   Future<void> _step2RegeneratePoster() async {
     if (_selected == null) return;
-    setState(() => _rendering = true);
+    final postId = _selected!['id'].toString();
+    final nextTry = (_posterAttempts[postId] ?? 0) + 1;
+    if (!await _confirmRetryIfNeeded('regenerate the poster', nextTry)) return;
+
+    setState(() {
+      _rendering = true;
+      _posterAttempts[postId] = nextTry;
+    });
     try {
-      final updated = await ApiClient.instance.postJson('/api/v1/posts/${_selected!['id']}/regenerate', {
+      final updated = await ApiClient.instance.postJson('/api/v1/posts/$postId/regenerate', {
         'mode': 'render',
         'image_source': _imageSource,
         'design_mode': _designMode,
+        'attempt': nextTry,
+        'nonce': DateTime.now().millisecondsSinceEpoch,
         'category_badge': _badgeCtrl.text.trim(),
         'poster_headline': _headlineCtrl.text.trim(),
         'poster_subheadline': _subCtrl.text.trim(),
@@ -111,7 +181,7 @@ class _StudioScreenState extends State<StudioScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Step 2 done! Visual: ${updated['image_provider'] ?? _imageSource} • Design: ${updated['design_mode'] ?? _designMode}',
+              'Step 2 (${_ordinal(nextTry)} try) done! Visual: ${updated['image_provider'] ?? _imageSource} • Design: ${updated['design_mode'] ?? _designMode}',
             ),
           ),
         );
@@ -276,7 +346,11 @@ class _StudioScreenState extends State<StudioScreen> {
                                                     child: CircularProgressIndicator(strokeWidth: 2),
                                                   )
                                                 : const Icon(Icons.auto_fix_high, size: 18),
-                                            label: const Text('Step 1: Rewrite'),
+                                            label: Text(
+                                              (_rewriteAttempts[_selected!['id'].toString()] ?? 0) > 0
+                                                  ? 'Step 1: Rewrite (${_rewriteAttempts[_selected!['id'].toString()]})'
+                                                  : 'Step 1: Rewrite',
+                                            ),
                                             style: FilledButton.styleFrom(
                                               backgroundColor: const Color(0xFF2563EB),
                                               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
@@ -328,7 +402,11 @@ class _StudioScreenState extends State<StudioScreen> {
                                                     child: CircularProgressIndicator(strokeWidth: 2),
                                                   )
                                                 : const Icon(Icons.image_outlined, size: 18),
-                                            label: const Text('Step 2: Regenerate Poster'),
+                                            label: Text(
+                                              (_posterAttempts[_selected!['id'].toString()] ?? 0) > 0
+                                                  ? 'Step 2: Regenerate Poster (${_posterAttempts[_selected!['id'].toString()]})'
+                                                  : 'Step 2: Regenerate Poster',
+                                            ),
                                             style: FilledButton.styleFrom(
                                               backgroundColor: const Color(0xFF16A34A),
                                               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),

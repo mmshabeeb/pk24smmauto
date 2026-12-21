@@ -95,9 +95,10 @@ def publish_to_platform(self, publish_log_id: str, post_id: str, platform: str) 
         if not post:
             raise ValueError(f"Post {post_id} not found")
 
-        caption = post.get("social_caption") or post.get("poster_headline") or ""
+        base_desc = post.get("detailed_description") or post.get("social_caption") or post.get("poster_headline") or ""
+        caption = post.get("social_caption") or base_desc
         tags = " ".join(post.get("hashtags") or [])
-        full_caption = f"{caption}\n\n{tags}".strip()
+        full_caption = f"{base_desc}\n\n{tags}".strip() if platform in ("facebook", "instagram", "threads") else f"{caption}\n\n{tags}".strip()
         x_text = post.get("x_post_text") or caption[:275]
         image_url = post.get("final_poster_url") or ""
 

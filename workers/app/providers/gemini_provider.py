@@ -28,8 +28,16 @@ class GeminiRewriteProvider(RewriteProvider):
     def rewrite(self, title: str, body_text: str, system_prompt: str) -> RewrittenCopy:
         prompt = (
             f"{system_prompt}\n\n"
-            "Return STRICT JSON with keys: poster_headline, poster_subheadline, category_badge, "
-            "social_caption, x_post_text (max 275 chars), hashtags (array of strings).\n\n"
+            "CRITICAL: Rewrite completely in original Malayalam with ZERO reference or attribution "
+            "to any original news outlet, channel, or website.\n\n"
+            "Return STRICT JSON with keys:\n"
+            "- poster_headline (punchy short Malayalam headline for poster)\n"
+            "- poster_subheadline (brief 1-line context)\n"
+            "- category_badge (short Malayalam badge e.g. 'പ്രധാന വാർത്ത')\n"
+            "- detailed_description (detailed 2-4 paragraph original Malayalam news report for Facebook/Instagram/Threads)\n"
+            "- social_caption (engaging Malayalam social caption with call to follow Prime Kerala 24x7)\n"
+            "- x_post_text (max 275 chars)\n"
+            "- hashtags (array of strings)\n\n"
             f"Original Headline: {title}\n"
             f"Original Body: {body_text[:4000]}"
         )
@@ -39,11 +47,14 @@ class GeminiRewriteProvider(RewriteProvider):
             config=types.GenerateContentConfig(response_mime_type="application/json"),
         )
         data = _extract_json(resp.text or "{}")
+        caption = str(data.get("social_caption", ""))
+        detailed = str(data.get("detailed_description", "") or caption)
         return RewrittenCopy(
             poster_headline=str(data.get("poster_headline", title)),
             poster_subheadline=str(data.get("poster_subheadline", "")),
-            category_badge=str(data.get("category_badge", "NEWS")).upper()[:40],
-            social_caption=str(data.get("social_caption", "")),
+            category_badge=str(data.get("category_badge", "പ്രധാന വാർത്ത"))[:40],
+            detailed_description=detailed,
+            social_caption=caption,
             x_post_text=str(data.get("x_post_text", ""))[:280],
             hashtags=list(data.get("hashtags", [])),
             model_name=self.model,

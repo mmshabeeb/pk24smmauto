@@ -40,10 +40,12 @@ def run_article_pipeline(self, post_id: str, article_id: str) -> dict:
                     poster_headline = %s,
                     poster_subheadline = %s,
                     category_badge = %s,
+                    detailed_description = %s,
                     social_caption = %s,
                     x_post_text = %s,
                     hashtags = %s,
-                    status = 'imaging',
+                    status = 'ready',
+                    error_message = NULL,
                     updated_at = NOW()
                 WHERE id = %s
                 """,
@@ -52,6 +54,7 @@ def run_article_pipeline(self, post_id: str, article_id: str) -> dict:
                     copy.poster_headline,
                     copy.poster_subheadline,
                     copy.category_badge,
+                    copy.detailed_description,
                     copy.social_caption,
                     copy.x_post_text,
                     copy.hashtags,
@@ -59,13 +62,7 @@ def run_article_pipeline(self, post_id: str, article_id: str) -> dict:
                 ),
             )
 
-        # Trigger next step: automated image prompt + Layer 1 background generation
-        celery_app.send_task(
-            "app.tasks.visual.generate_background_and_render",
-            kwargs={"post_id": post_id, "reuse_prompt": False},
-            queue="ai",
-        )
-        return {"post_id": post_id, "status": "imaging"}
+        return {"post_id": post_id, "status": "ready", "model": copy.model_name}
     except Exception as exc:
         with get_conn() as conn:
             conn.execute(

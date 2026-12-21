@@ -6,6 +6,7 @@ const updatePostSchema = z.object({
     poster_headline: z.string().min(1).max(300).optional(),
     poster_subheadline: z.string().max(400).optional(),
     category_badge: z.string().max(60).optional(),
+    detailed_description: z.string().max(8000).optional(),
     social_caption: z.string().max(2200).optional(),
     x_post_text: z.string().max(280).optional(),
     hashtags: z.array(z.string()).optional(),

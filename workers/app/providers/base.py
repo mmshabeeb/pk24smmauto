@@ -8,6 +8,7 @@ class RewrittenCopy:
     poster_headline: str
     poster_subheadline: str
     category_badge: str
+    detailed_description: str
     social_caption: str
     x_post_text: str
     hashtags: List[str] = field(default_factory=list)

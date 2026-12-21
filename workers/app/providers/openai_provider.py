@@ -25,19 +25,21 @@ class OpenAIRewriteProvider(RewriteProvider):
                     "role": "system",
                     "content": (
                         f"{system_prompt}\nReturn STRICT JSON with keys: poster_headline, "
-                        "poster_subheadline, category_badge, social_caption, x_post_text (max 275 chars), "
-                        "hashtags (array of strings)."
+                        "poster_subheadline, category_badge, detailed_description (2-4 paragraphs original Malayalam report), "
+                        "social_caption, x_post_text (max 275 chars), hashtags (array of strings)."
                     ),
                 },
                 {"role": "user", "content": f"Headline: {title}\n\nBody:\n{body_text[:4000]}"},
             ],
         )
         data = json.loads(resp.choices[0].message.content or "{}")
+        caption = str(data.get("social_caption", ""))
         return RewrittenCopy(
             poster_headline=str(data.get("poster_headline", title)),
             poster_subheadline=str(data.get("poster_subheadline", "")),
-            category_badge=str(data.get("category_badge", "NEWS")).upper()[:40],
-            social_caption=str(data.get("social_caption", "")),
+            category_badge=str(data.get("category_badge", "പ്രധാന വാർത്ത"))[:40],
+            detailed_description=str(data.get("detailed_description", "") or caption),
+            social_caption=caption,
             x_post_text=str(data.get("x_post_text", ""))[:280],
             hashtags=list(data.get("hashtags", [])),
             model_name=self.model,

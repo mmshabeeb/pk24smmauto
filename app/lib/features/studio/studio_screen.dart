@@ -25,6 +25,7 @@ class _StudioScreenState extends State<StudioScreen> {
   final _badgeCtrl = TextEditingController();
   final _headlineCtrl = TextEditingController();
   final _subCtrl = TextEditingController();
+  final _detailedCtrl = TextEditingController();
   final _captionCtrl = TextEditingController();
   final _xCtrl = TextEditingController();
 
@@ -61,6 +62,7 @@ class _StudioScreenState extends State<StudioScreen> {
       _badgeCtrl.text = post['category_badge']?.toString() ?? 'പ്രധാന വാർത്ത';
       _headlineCtrl.text = post['poster_headline']?.toString() ?? '';
       _subCtrl.text = post['poster_subheadline']?.toString() ?? '';
+      _detailedCtrl.text = post['detailed_description']?.toString() ?? '';
       _captionCtrl.text = post['social_caption']?.toString() ?? '';
       _xCtrl.text = post['x_post_text']?.toString() ?? '';
     });
@@ -397,6 +399,7 @@ class _StudioScreenState extends State<StudioScreen> {
       'category_badge': _badgeCtrl.text.trim(),
       'poster_headline': _headlineCtrl.text.trim(),
       'poster_subheadline': _subCtrl.text.trim(),
+      'detailed_description': _detailedCtrl.text.trim(),
       'social_caption': _captionCtrl.text.trim(),
       'x_post_text': _xCtrl.text.trim(),
     });
@@ -701,11 +704,20 @@ class _StudioScreenState extends State<StudioScreen> {
                                             ),
                                             const SizedBox(height: 12),
                                             TextField(
+                                              controller: _detailedCtrl,
+                                              decoration: const InputDecoration(
+                                                labelText: 'Detailed News Description (Malayalam — Social Media & Web)',
+                                                hintText: 'Full 2-4 paragraph original report used when posting to Facebook, Instagram & Threads',
+                                              ),
+                                              maxLines: 7,
+                                            ),
+                                            const SizedBox(height: 12),
+                                            TextField(
                                               controller: _captionCtrl,
                                               decoration: const InputDecoration(
-                                                labelText: 'Instagram / FB / Threads Caption (No Original Reference)',
+                                                labelText: 'Short Social Caption (Instagram / FB / Threads)',
                                               ),
-                                              maxLines: 6,
+                                              maxLines: 4,
                                             ),
                                             const SizedBox(height: 12),
                                             TextField(

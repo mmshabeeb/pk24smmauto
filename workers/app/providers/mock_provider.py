@@ -24,6 +24,7 @@ class MockRewriteProvider(RewriteProvider):
             poster_headline=headline,
             poster_subheadline=subheadline,
             category_badge="BREAKING NEWS",
+            detailed_description=f"{headline}\n\n{snippet}\n\nകൂടുതൽ വിവരങ്ങൾ ലഭ്യമാകുന്ന മുറയ്ക്ക് അപ്‌ഡേറ്റ് ചെയ്യുന്നതാണ്.",
             social_caption=caption,
             x_post_text=x_text,
             hashtags=["#PK24News", "#KeralaNews", "#BreakingNews", "#LatestUpdate"],

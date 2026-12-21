@@ -99,6 +99,7 @@ CREATE TABLE IF NOT EXISTS generated_posts (
   category_badge VARCHAR(60) DEFAULT 'BREAKING',
   poster_headline TEXT,
   poster_subheadline TEXT,
+  detailed_description TEXT,
   social_caption TEXT,
   x_post_text VARCHAR(320),
   hashtags TEXT[] NOT NULL DEFAULT '{}',

@@ -52,11 +52,13 @@ class OpenAICompatibleRewriteProvider(RewriteProvider):
         resp.raise_for_status()
         content = resp.json()["choices"][0]["message"]["content"]
         data = _extract_json(content)
+        caption = str(data.get("social_caption", ""))
         return RewrittenCopy(
             poster_headline=str(data.get("poster_headline", title)),
             poster_subheadline=str(data.get("poster_subheadline", "")),
             category_badge=str(data.get("category_badge", "പ്രധാന വാർത്ത"))[:40],
-            social_caption=str(data.get("social_caption", "")),
+            detailed_description=str(data.get("detailed_description", "") or caption),
+            social_caption=caption,
             x_post_text=str(data.get("x_post_text", ""))[:280],
             hashtags=list(data.get("hashtags", [])),
             model_name=f"{self.label}:{self.model}",
@@ -100,11 +102,13 @@ class PollinationsRewriteProvider(RewriteProvider):
         )
         resp.raise_for_status()
         data = _extract_json(resp.text)
+        caption = str(data.get("social_caption", ""))
         return RewrittenCopy(
             poster_headline=str(data.get("poster_headline", title)),
             poster_subheadline=str(data.get("poster_subheadline", "")),
             category_badge=str(data.get("category_badge", "പ്രധാന വാർത്ത"))[:40],
-            social_caption=str(data.get("social_caption", "")),
+            detailed_description=str(data.get("detailed_description", "") or caption),
+            social_caption=caption,
             x_post_text=str(data.get("x_post_text", ""))[:280],
             hashtags=list(data.get("hashtags", [])),
             model_name="pollinations-free",

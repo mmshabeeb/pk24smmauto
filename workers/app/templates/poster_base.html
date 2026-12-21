@@ -3,13 +3,25 @@
 <head>
   <meta charset="UTF-8" />
   <style>
+    @font-face {
+      font-family: "PK24Headline";
+      src: local("Baloo Chettan 2 ExtraBold"), local("Baloo Chettan 2"), url("file:///usr/share/fonts/truetype/pk24/BalooChettan2-ExtraBold.ttf") format("truetype");
+      font-weight: 800;
+      font-style: normal;
+    }
+    @font-face {
+      font-family: "PK24Body";
+      src: local("Anek Malayalam Bold"), local("Anek Malayalam"), url("file:///usr/share/fonts/truetype/pk24/AnekMalayalam-Bold.ttf") format("truetype");
+      font-weight: 700;
+      font-style: normal;
+    }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
       width: {{WIDTH}}px;
       height: {{HEIGHT}}px;
       overflow: hidden;
       background: #140203;
-      font-family: "Noto Sans Malayalam", "Lohit Malayalam", "Nirmala UI", sans-serif;
+      font-family: "PK24Body", "Noto Sans Malayalam", "Lohit Malayalam", "Nirmala UI", sans-serif;
     }
     .canvas {
       position: relative;
@@ -192,10 +204,11 @@
       letter-spacing: 0.2px;
     }
     .headline {
+      font-family: "PK24Headline", "PK24Body", "Noto Sans Malayalam", "Lohit Malayalam", sans-serif;
       color: #FFFFFF;
       font-size: {{HEADLINE_SIZE}}px;
-      font-weight: 900;
-      line-height: 1.18;
+      font-weight: 800;
+      line-height: 1.15;
       margin-bottom: 28px;
       text-shadow: 0 6px 22px rgba(0, 0, 0, 0.55);
       word-break: break-word;

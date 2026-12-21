@@ -8,128 +8,278 @@
       width: {{WIDTH}}px;
       height: {{HEIGHT}}px;
       overflow: hidden;
-      font-family: "Noto Sans Malayalam", "Lohit Malayalam", "DejaVu Sans", sans-serif;
-      background: {{PRIMARY_COLOR}};
+      background: #140203;
+      font-family: "Noto Sans Malayalam", "Lohit Malayalam", "Nirmala UI", sans-serif;
     }
     .canvas {
       position: relative;
       width: {{WIDTH}}px;
       height: {{HEIGHT}}px;
-      background-image: url("{{BG_IMAGE_URL}}");
-      background-size: cover;
-      background-position: center;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 22% 14%, #52090F 0%, #2B0407 42%, #0C0102 100%);
     }
-    .scrim {
+
+    /* Signature diagonal crimson ribbon beam */
+    .beam {
       position: absolute;
-      inset: 0;
-      background: linear-gradient(
-        180deg,
-        rgba(11, 19, 43, 0.38) 0%,
-        rgba(11, 19, 43, 0.12) 32%,
-        rgba(11, 19, 43, 0.78) 62%,
-        rgba(11, 19, 43, 0.96) 100%
-      );
+      top: -120px;
+      left: 390px;
+      width: 118px;
+      height: 1550px;
+      background: linear-gradient(180deg, rgba(165, 22, 28, 0.42) 0%, rgba(195, 28, 34, 0.28) 55%, rgba(90, 10, 14, 0.0) 100%);
+      transform: rotate(28deg);
+      transform-origin: top left;
+      pointer-events: none;
     }
-    .top-bar {
+    .beam-secondary {
       position: absolute;
-      top: 48px;
+      bottom: -80px;
+      right: 120px;
+      width: 68px;
+      height: 760px;
+      background: linear-gradient(180deg, rgba(185, 28, 34, 0.0) 0%, rgba(185, 28, 34, 0.26) 45%, rgba(110, 12, 16, 0.12) 100%);
+      transform: rotate(-32deg);
+      transform-origin: bottom right;
+      pointer-events: none;
+    }
+
+    /* Subtle crimson halftone dot cluster on right side behind person */
+    .dots {
+      position: absolute;
+      right: 24px;
+      top: 560px;
+      width: 340px;
+      height: 300px;
+      background-image: radial-gradient(rgba(220, 38, 38, 0.34) 3px, transparent 3.5px);
+      background-size: 18px 18px;
+      mask-image: radial-gradient(ellipse at 65% 50%, rgba(0,0,0,1) 0%, rgba(0,0,0,0) 72%);
+      -webkit-mask-image: radial-gradient(ellipse at 65% 50%, rgba(0,0,0,1) 0%, rgba(0,0,0,0) 72%);
+      pointer-events: none;
+    }
+
+    /* Hero visual slot (injected dynamically by renderer.py) */
+    {{HERO_CSS}}
+
+    /* Top Header: Exact Prime Kerala 24x7 Lockup + Date */
+    .header {
+      position: absolute;
+      top: 40px;
       left: 52px;
       right: 52px;
       display: flex;
       justify-content: space-between;
-      align-items: center;
+      align-items: flex-start;
+      z-index: 20;
     }
-    .brand {
+    .pk-logo-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+    }
+    .pk-logo-box {
+      display: flex;
+      flex-direction: row;
+      align-items: stretch;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+    }
+    .pk-logo-stack {
+      display: flex;
+      flex-direction: column;
+    }
+    .pk-prime {
+      background: #DC141C;
+      color: #FFFFFF;
+      font-family: "Arial Black", "Segoe UI", sans-serif;
+      font-size: 40px;
+      font-weight: 900;
+      letter-spacing: 2px;
+      line-height: 1;
+      padding: 8px 16px 6px 16px;
+    }
+    .pk-kerala {
+      background: #FFFFFF;
+      color: #09090B;
+      font-family: "Arial Black", "Segoe UI", sans-serif;
+      font-size: 36px;
+      font-weight: 900;
+      letter-spacing: 1px;
+      line-height: 1;
+      padding: 6px 16px 7px 16px;
+    }
+    .pk-247 {
+      background: #09090B;
+      color: #FFFFFF;
+      width: 44px;
       display: flex;
       align-items: center;
-      gap: 16px;
-    }
-    .brand img {
-      height: 58px;
-      width: auto;
-      object-fit: contain;
-    }
-    .brand-wordmark {
-      font-size: 32px;
-      font-weight: 800;
-      letter-spacing: 1px;
-      color: #FFFFFF;
-      text-transform: uppercase;
-      background: rgba(11, 19, 43, 0.72);
-      border: 2px solid rgba(255, 255, 255, 0.25);
-      padding: 8px 18px;
-      border-radius: 10px;
-    }
-    .badge {
-      display: inline-block;
-      background: {{ACCENT_COLOR}};
-      color: #FFFFFF;
+      justify-content: center;
+      font-family: "Arial Black", "Segoe UI", sans-serif;
       font-size: 22px;
-      font-weight: 800;
+      font-weight: 900;
       letter-spacing: 1.5px;
-      padding: 10px 22px;
-      border-radius: 6px;
-      text-transform: uppercase;
+      border-left: 2px solid #DC141C;
     }
-    .content {
+    .pk-247 span {
+      transform: rotate(-90deg);
+      white-space: nowrap;
+      display: inline-block;
+    }
+    .pk-tagline {
+      margin-top: 6px;
+      color: rgba(255, 255, 255, 0.85);
+      font-family: "Segoe UI", Arial, sans-serif;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 2.4px;
+    }
+
+    .date-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      color: #FFFFFF;
+      margin-top: 12px;
+    }
+    .date-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .date-day {
+      font-family: "Arial Black", "Segoe UI", sans-serif;
+      font-size: 46px;
+      font-weight: 900;
+      line-height: 1;
+    }
+    .date-divider {
+      width: 3px;
+      height: 44px;
+      background: rgba(255, 255, 255, 0.85);
+    }
+    .date-my {
+      display: flex;
+      flex-direction: column;
+      font-family: "Segoe UI", Arial, sans-serif;
+      font-size: 18px;
+      font-weight: 800;
+      line-height: 1.12;
+      letter-spacing: 0.8px;
+    }
+    .date-url {
+      margin-top: 14px;
+      font-family: "Segoe UI", Arial, sans-serif;
+      font-size: 18px;
+      font-weight: 700;
+      color: rgba(255, 255, 255, 0.92);
+      letter-spacing: 0.4px;
+    }
+
+    /* Main Editorial Text Block (Left-aligned, Top Half — Exact PK24 Style) */
+    .text-layer {
       position: absolute;
-      left: 56px;
-      right: 56px;
-      bottom: 64px;
+      top: 205px;
+      left: 60px;
+      right: 72px;
+      z-index: 15;
     }
-    .accent-rule {
-      width: 96px;
-      height: 8px;
-      background: {{ACCENT_COLOR}};
-      border-radius: 4px;
-      margin-bottom: 24px;
+    .kicker {
+      color: #EFE5E5;
+      font-size: 36px;
+      font-weight: 700;
+      line-height: 1.25;
+      margin-bottom: 18px;
+      letter-spacing: 0.2px;
     }
     .headline {
       color: #FFFFFF;
       font-size: {{HEADLINE_SIZE}}px;
-      font-weight: 800;
-      line-height: 1.24;
-      margin-bottom: 20px;
-      text-shadow: 0 4px 18px rgba(0, 0, 0, 0.55);
+      font-weight: 900;
+      line-height: 1.18;
+      margin-bottom: 28px;
+      text-shadow: 0 6px 22px rgba(0, 0, 0, 0.55);
       word-break: break-word;
     }
-    .subheadline {
-      color: rgba(255, 255, 255, 0.88);
-      font-size: 28px;
-      font-weight: 500;
-      line-height: 1.42;
-      margin-bottom: 30px;
+    .headline .hl-red {
+      color: #F04848;
     }
-    .footer {
+    .attrib-row {
       display: flex;
-      justify-content: space-between;
       align-items: center;
-      border-top: 1px solid rgba(255, 255, 255, 0.22);
-      padding-top: 18px;
-      color: rgba(255, 255, 255, 0.72);
-      font-size: 20px;
-      font-weight: 600;
-      letter-spacing: 0.6px;
+      gap: 16px;
+      margin-bottom: 34px;
+    }
+    .attrib-dash {
+      width: 46px;
+      height: 6px;
+      background: #DC2626;
+      border-radius: 3px;
+      flex-shrink: 0;
+    }
+    .attrib-text {
+      color: #FFFFFF;
+      font-size: 34px;
+      font-weight: 800;
+      line-height: 1.2;
+    }
+    .sub-card {
+      display: inline-block;
+      max-width: 540px;
+      background: rgba(8, 2, 3, 0.62);
+      border-left: 6px solid #E5252A;
+      padding: 20px 26px;
+      color: #F8FAFC;
+      font-size: 30px;
+      font-weight: 700;
+      line-height: 1.42;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+    }
+    .sub-card .hl-red {
+      color: #F04848;
     }
   </style>
 </head>
 <body>
   <div class="canvas">
-    <div class="scrim"></div>
-    <div class="top-bar">
-      <div class="brand">
-        {{LOGO_HTML}}
+    <div class="beam"></div>
+    <div class="beam-secondary"></div>
+    <div class="dots"></div>
+    {{HERO_IMG_TAG}}
+    {{PHOTO_FADE_TAG}}
+
+    <div class="header">
+      <div class="pk-logo-wrap">
+        <div class="pk-logo-box">
+          <div class="pk-logo-stack">
+            <div class="pk-prime">PRIME</div>
+            <div class="pk-kerala">KERALA</div>
+          </div>
+          <div class="pk-247"><span>24×7</span></div>
+        </div>
+        <div class="pk-tagline">NEWS &nbsp;|&nbsp; BUSINESS &nbsp;|&nbsp; ENTERTAINMENT</div>
       </div>
-      <div class="badge">{{CATEGORY_BADGE}}</div>
+
+      <div class="date-wrap">
+        <div class="date-row">
+          <div class="date-day">{{DATE_DAY}}</div>
+          <div class="date-divider"></div>
+          <div class="date-my">
+            <span>{{DATE_MONTH}}</span>
+            <span>{{DATE_YEAR}}</span>
+          </div>
+        </div>
+        <div class="date-url">primekerala24x7.com</div>
+      </div>
     </div>
-    <div class="content">
-      <div class="accent-rule"></div>
-      <h1 class="headline">{{HEADLINE}}</h1>
-      <p class="subheadline">{{SUBHEADLINE}}</p>
-      <div class="footer">
-        <span>{{BRAND_NAME}}</span>
-        <span>{{SOURCE_TAG}}</span>
+
+    <div class="text-layer">
+      <div class="kicker">{{CATEGORY_BADGE}}</div>
+      <h1 class="headline">{{HEADLINE_HTML}}</h1>
+      <div class="attrib-row">
+        <div class="attrib-dash"></div>
+        <div class="attrib-text">{{ATTRIB_TEXT}}</div>
       </div>
+      {{SUBHEADLINE_HTML}}
     </div>
   </div>
 </body>

@@ -32,8 +32,18 @@ def _clean_text(html_or_text: str) -> str:
     return re.sub(r"\s+", " ", soup.get_text(" ", strip=True)).strip()
 
 
+def _extract_img_from_html(html_text: str) -> str | None:
+    if not html_text:
+        return None
+    soup = BeautifulSoup(html_text, "html.parser")
+    img = soup.find("img", src=True)
+    if img and img["src"].startswith(("http://", "https://")):
+        return img["src"].strip()
+    return None
+
+
 def _fetch_rss(url: str) -> list[dict]:
-    resp = httpx.get(url, timeout=20.0, follow_redirects=True, headers={"User-Agent": "PK24-NewsBot/1.0"})
+    resp = httpx.get(url, timeout=20.0, follow_redirects=True, headers={"User-Agent": "Mozilla/5.0 PK24-NewsBot/1.0"})
     resp.raise_for_status()
     parsed = feedparser.parse(resp.content)
     items = []
@@ -42,7 +52,12 @@ def _fetch_rss(url: str) -> list[dict]:
         title = _clean_text(getattr(entry, "title", ""))
         if not link or not title:
             continue
-        body = _clean_text(getattr(entry, "summary", "") or getattr(entry, "description", ""))
+        encoded_html = ""
+        if getattr(entry, "content", None):
+            encoded_html = entry.content[0].get("value", "") or ""
+        raw_summary = getattr(entry, "summary", "") or getattr(entry, "description", "") or ""
+        chosen_html = encoded_html if len(encoded_html) > len(raw_summary) else raw_summary
+        body = _clean_text(chosen_html)
         media_url = None
         if getattr(entry, "media_content", None):
             media_url = entry.media_content[0].get("url")
@@ -50,6 +65,8 @@ def _fetch_rss(url: str) -> list[dict]:
             media_url = entry.media_thumbnail[0].get("url")
         elif getattr(entry, "enclosures", None):
             media_url = entry.enclosures[0].get("href")
+        if not media_url:
+            media_url = _extract_img_from_html(encoded_html) or _extract_img_from_html(raw_summary)
 
         pub_dt = None
         if getattr(entry, "published_parsed", None):

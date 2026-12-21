@@ -2,8 +2,37 @@ import type { FastifyInstance } from 'fastify';
 import { query } from '../../config/db.js';
 import { requireAuth } from '../../plugins/auth.js';
 import { sendCeleryTask } from '../../queue/celeryPublisher.js';
+import { validateExternalUrl } from '../../utils/security.js';
 
 export async function feedRoutes(app: FastifyInstance) {
+  // CORS-safe image proxy so Flutter Web CanvasKit renders external news photos cleanly
+  app.get('/api/v1/image-proxy', async (request, reply) => {
+    const qs = request.query as { url?: string };
+    const target = qs.url || '';
+    if (!target || !validateExternalUrl(target)) {
+      return reply.code(400).send({ error: 'Invalid or disallowed image URL' });
+    }
+    try {
+      const upstream = await fetch(target, {
+        headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) PK24-NewsBot/1.0' },
+        redirect: 'follow',
+      });
+      if (!upstream.ok) {
+        return reply.code(502).send({ error: `Upstream HTTP ${upstream.status}` });
+      }
+      const contentType = upstream.headers.get('content-type') || 'image/jpeg';
+      if (!contentType.startsWith('image/')) {
+        return reply.code(400).send({ error: 'Target URL is not an image' });
+      }
+      const buf = Buffer.from(await upstream.arrayBuffer());
+      reply.header('Content-Type', contentType);
+      reply.header('Cache-Control', 'public, max-age=3600');
+      reply.header('Access-Control-Allow-Origin', '*');
+      return reply.send(buf);
+    } catch {
+      return reply.code(502).send({ error: 'Failed to fetch image' });
+    }
+  });
   app.post('/api/v1/feed/refresh', { preHandler: [requireAuth] }, async (request, reply) => {
     const activeSources = await query(
       `SELECT id FROM sources WHERE is_active = TRUE`
@@ -93,8 +122,15 @@ export async function feedRoutes(app: FastifyInstance) {
       params
     );
 
+    const items = rowsRes.rows.map((row) => ({
+      ...row,
+      stored_thumb_url:
+        row.stored_thumb_url ||
+        (row.media_url ? `/api/v1/image-proxy?url=${encodeURIComponent(String(row.media_url))}` : null),
+    }));
+
     return {
-      items: rowsRes.rows,
+      items,
       page,
       limit,
       total: countRes.rows[0].total,

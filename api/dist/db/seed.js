@@ -19,21 +19,35 @@ async function seed() {
     await pool.query(`INSERT INTO users (name, email, password_hash, role)
      VALUES ($1, $2, $3, 'admin')
      ON CONFLICT (email) DO NOTHING`, [env.ADMIN_NAME, env.ADMIN_EMAIL.toLowerCase(), hash]);
-    // 4. Seed sample Malayalam RSS news sources (idempotent)
+    // 4. Seed verified live Malayalam RSS news sources (idempotent)
     const sampleSources = [
         {
             group_name: 'Malayalam News',
-            name: 'Manorama Online (Sample RSS)',
+            name: 'Reporter Live',
             platform: 'website',
             source_mode: 'rss',
-            url: 'https://www.manoramaonline.com/news/latest-news.rss',
+            url: 'https://www.reporterlive.com/feed',
         },
         {
             group_name: 'Malayalam News',
-            name: 'Mathrubhumi (Sample RSS)',
+            name: 'Asianet News',
             platform: 'website',
             source_mode: 'rss',
-            url: 'https://www.mathrubhumi.com/rss/news/kerala.xml',
+            url: 'https://www.asianetnews.com/rss',
+        },
+        {
+            group_name: 'Malayalam News',
+            name: 'OneIndia Malayalam',
+            platform: 'website',
+            source_mode: 'rss',
+            url: 'https://malayalam.oneindia.com/rss/feeds/malayalam-news-fb.xml',
+        },
+        {
+            group_name: 'Malayalam News',
+            name: '24 News Malayalam',
+            platform: 'website',
+            source_mode: 'rss',
+            url: 'https://www.twentyfournews.com/feed',
         },
     ];
     const existingSources = await pool.query('SELECT COUNT(*)::int AS cnt FROM sources');
@@ -42,7 +56,7 @@ async function seed() {
             await pool.query(`INSERT INTO sources (group_name, name, platform, source_mode, url, is_active)
          VALUES ($1, $2, $3, $4, $5, TRUE)`, [s.group_name, s.name, s.platform, s.source_mode, s.url]);
         }
-        console.log('[seed] Inserted sample news sources.');
+        console.log('[seed] Inserted verified Malayalam RSS news sources.');
     }
     console.log(`[seed] Completed. Admin user: ${env.ADMIN_EMAIL}`);
 }

@@ -27,7 +27,7 @@ class Settings(BaseSettings):
     openrouter_model: str = "meta-llama/llama-3.3-70b-instruct:free"
 
     gemini_api_key: str = ""
-    gemini_rewrite_model: str = "gemini-2.5-flash"
+    gemini_rewrite_model: str = "gemini-3.5-flash-lite"
     gemini_image_model: str = "imagen-3.0-generate-002"
 
     openai_api_key: str = ""

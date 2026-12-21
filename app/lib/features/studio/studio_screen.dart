@@ -530,7 +530,7 @@ class _StudioScreenState extends State<StudioScreen> {
                                                 DropdownMenuItem(value: 'pollinations', child: Text('Pollinations (Free)')),
                                                 DropdownMenuItem(value: 'groq', child: Text('Groq (Free Key)')),
                                                 DropdownMenuItem(value: 'openrouter', child: Text('OpenRouter (:free)')),
-                                                DropdownMenuItem(value: 'gemini', child: Text('Gemini 2.5 (Free/Paid)')),
+                                                DropdownMenuItem(value: 'gemini', child: Text('Gemini 3.5 Flash Lite')),
                                                 DropdownMenuItem(value: 'openai', child: Text('OpenAI GPT-4o (Paid)')),
                                                 DropdownMenuItem(value: 'anthropic', child: Text('Claude Sonnet (Paid)')),
                                               ],

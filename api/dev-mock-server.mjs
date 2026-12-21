@@ -338,7 +338,7 @@ function buildRewritePrompt(article) {
 
 async function tryRewriteProvider(provider, article, prompt) {
   if (provider === 'gemini' && apiKeys.gemini) {
-    const model = process.env.GEMINI_REWRITE_MODEL || 'gemini-2.5-flash';
+    const model = process.env.GEMINI_REWRITE_MODEL || 'gemini-3.5-flash-lite';
     const resp = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKeys.gemini)}`,
       {
@@ -650,7 +650,7 @@ async function generateCustomPosterHtml({ mode, post, dataUri, width, height }) 
   // 2. For ai_fresh (or fallback), try Gemini (with Vision!) then Pollinations keyless
   if (mode === 'ai_fresh') {
     if (apiKeys.gemini) {
-      const model = process.env.GEMINI_REWRITE_MODEL || 'gemini-2.5-flash';
+      const model = process.env.GEMINI_REWRITE_MODEL || 'gemini-3.5-flash-lite';
       const parts = [];
       if (parsedImg) {
         parts.push({ inline_data: { mime_type: parsedImg.mediaType, data: parsedImg.base64 } });

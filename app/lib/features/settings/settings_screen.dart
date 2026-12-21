@@ -248,7 +248,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   DropdownMenuItem(value: 'pollinations', child: Text('Pollinations AI (Free / No Key)')),
                                   DropdownMenuItem(value: 'openrouter', child: Text('OpenRouter (:free models)')),
                                   DropdownMenuItem(value: 'groq', child: Text('Groq (Free Tier Llama 3.3)')),
-                                  DropdownMenuItem(value: 'gemini', child: Text('Google Gemini 2.5 Flash')),
+                                  DropdownMenuItem(value: 'gemini', child: Text('Google Gemini 3.5 Flash Lite')),
                                   DropdownMenuItem(value: 'openai', child: Text('OpenAI GPT-4o-mini')),
                                   DropdownMenuItem(value: 'anthropic', child: Text('Anthropic Claude 3.5 Sonnet')),
                                   DropdownMenuItem(value: 'mock', child: Text('Local Rules (Offline)')),

@@ -77,6 +77,25 @@ export async function postsRoutes(app) {
             return reply.code(404).send({ error: 'Post not found' });
         return res.rows[0];
     });
+    app.post('/api/v1/posts/:id/rewrite', { preHandler: [requireAuth] }, async (request, reply) => {
+        const { id } = request.params;
+        const body = request.body ?? {};
+        const allowed = ['mock', 'pollinations', 'groq', 'openrouter', 'gemini', 'openai', 'anthropic', 'auto_free'];
+        const requested = body.ai_provider && allowed.includes(body.ai_provider) ? body.ai_provider : null;
+        const mappedProvider = requested === 'auto_free' || !requested ? 'pollinations' : requested;
+        const res = await query(`UPDATE generated_posts
+       SET status = 'rewriting',
+           ai_provider = $2,
+           version = version + 1,
+           error_message = NULL,
+           updated_at = NOW()
+       WHERE id = $1
+       RETURNING *`, [id, mappedProvider]);
+        if (res.rowCount === 0)
+            return reply.code(404).send({ error: 'Post not found' });
+        await sendCeleryTask('app.tasks.rewriter.run_article_pipeline', { post_id: id, article_id: res.rows[0].raw_article_id }, 'ai');
+        return reply.code(202).send(res.rows[0]);
+    });
     app.post('/api/v1/posts/:id/regenerate', { preHandler: [requireAuth] }, async (request, reply) => {
         const { id } = request.params;
         const parsed = regenerateSchema.safeParse(request.body ?? {});

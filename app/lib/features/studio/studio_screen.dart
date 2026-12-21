@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../core/api_client.dart';
 
@@ -117,6 +118,174 @@ class _StudioScreenState extends State<StudioScreen> {
     return ok == true;
   }
 
+  Future<void> _showLiveStatusPopup({
+    required String title,
+    required String postId,
+    required Map<String, dynamic> initialResponse,
+    required String doneLabel,
+  }) async {
+    String status = initialResponse['status']?.toString() ?? 'queued';
+    String detail = 'Starting $title...';
+    String? errorMsg = initialResponse['error_message']?.toString();
+    bool finished = status == 'ready' || status == 'published' || status == 'failed';
+    Map<String, dynamic> latestPost = initialResponse;
+    Timer? timer;
+
+    String statusText(String st) {
+      switch (st) {
+        case 'queued':
+        case 'generating':
+          return 'Queued in background worker...';
+        case 'rewriting':
+          return 'Rewriting Malayalam news for Prime Kerala 24x7...';
+        case 'imaging':
+          return 'Generating visual / preparing news photo...';
+        case 'rendering':
+          return 'Rendering 1080×1350 PK24 poster...';
+        case 'ready':
+        case 'published':
+          return '$doneLabel ✓';
+        case 'failed':
+          return 'Failed';
+        default:
+          return 'Processing ($st)...';
+      }
+    }
+
+    detail = statusText(status);
+
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setPopup) {
+          if (!finished && timer == null) {
+            int ticks = 0;
+            timer = Timer.periodic(const Duration(milliseconds: 1500), (t) async {
+              ticks++;
+              try {
+                final fresh = await ApiClient.instance.getJson('/api/v1/posts/$postId');
+                final st = fresh['status']?.toString() ?? status;
+                latestPost = fresh;
+                status = st;
+                errorMsg = fresh['error_message']?.toString();
+                detail = statusText(st);
+
+                if (st == 'ready' || st == 'published' || st == 'failed' || ticks >= 40) {
+                  finished = true;
+                  t.cancel();
+                  if (ticks >= 40 && st != 'ready' && st != 'published' && st != 'failed') {
+                    status = 'failed';
+                    errorMsg = 'Timed out waiting for worker response.';
+                  }
+                }
+                if (ctx.mounted) setPopup(() {});
+              } catch (e) {
+                finished = true;
+                status = 'failed';
+                errorMsg = e.toString().replaceFirst('Exception: ', '');
+                t.cancel();
+                if (ctx.mounted) setPopup(() {});
+              }
+            });
+          }
+
+          final isOk = status == 'ready' || status == 'published';
+          final isFail = status == 'failed';
+
+          return AlertDialog(
+            backgroundColor: const Color(0xFF0F172A),
+            title: Row(
+              children: [
+                if (!finished)
+                  const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5))
+                else
+                  Icon(
+                    isOk ? Icons.check_circle : Icons.error_outline,
+                    color: isOk ? Colors.greenAccent : Colors.redAccent,
+                    size: 26,
+                  ),
+                const SizedBox(width: 12),
+                Expanded(child: Text(title, style: const TextStyle(fontSize: 17))),
+              ],
+            ),
+            content: SizedBox(
+              width: 420,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    detail,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: isFail ? Colors.redAccent : (isOk ? Colors.greenAccent : Colors.white),
+                    ),
+                  ),
+                  if (!finished) ...[
+                    const SizedBox(height: 12),
+                    const LinearProgressIndicator(),
+                  ],
+                  if (isFail && errorMsg != null && errorMsg!.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: Colors.redAccent.withOpacity(0.12),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: Colors.redAccent.withOpacity(0.4)),
+                      ),
+                      child: SelectableText(
+                        errorMsg!,
+                        style: const TextStyle(fontSize: 12.5, color: Colors.redAccent),
+                      ),
+                    ),
+                  ],
+                  if (isOk && latestPost['poster_headline'] != null) ...[
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: Colors.green.withOpacity(0.12),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: Colors.greenAccent.withOpacity(0.4)),
+                      ),
+                      child: Text(
+                        latestPost['poster_headline'].toString(),
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 13),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            actions: [
+              if (finished)
+                FilledButton(
+                  onPressed: () {
+                    timer?.cancel();
+                    Navigator.pop(ctx);
+                  },
+                  style: FilledButton.styleFrom(
+                    backgroundColor: isOk ? const Color(0xFF16A34A) : const Color(0xFFE11D48),
+                  ),
+                  child: const Text('Done'),
+                ),
+            ],
+          );
+        },
+      ),
+    );
+    timer?.cancel();
+    if (mounted) {
+      await _selectPost(latestPost);
+      await _loadPosts();
+    }
+  }
+
   /// Step 1: Rewrite copy specifically for Prime Kerala 24x7 News with NO original reference
   Future<void> _step1Rewrite() async {
     if (_selected == null) return;
@@ -129,24 +298,38 @@ class _StudioScreenState extends State<StudioScreen> {
       _rewriteAttempts[postId] = nextTry;
     });
     try {
-      final updated = await ApiClient.instance.postJson('/api/v1/posts/$postId/rewrite', {
+      final res = await ApiClient.instance.postJson('/api/v1/posts/$postId/rewrite', {
         'ai_provider': _rewriteProvider,
         'attempt': nextTry,
         'nonce': DateTime.now().millisecondsSinceEpoch,
       });
       if (mounted) {
-        await _selectPost(updated);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Step 1 (${_ordinal(nextTry)} try) done via ${updated['ai_provider'] ?? _rewriteProvider}!',
+        await _showLiveStatusPopup(
+          title: 'Step 1: Rewriting (${_ordinal(nextTry)} Try)',
+          postId: postId,
+          initialResponse: res,
+          doneLabel: 'Rewritten content ready!',
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        showDialog<void>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Row(
+              children: [
+                Icon(Icons.error_outline, color: Colors.redAccent),
+                SizedBox(width: 10),
+                Text('Rewrite Failed'),
+              ],
             ),
+            content: SelectableText(e.toString().replaceFirst('Exception: ', '')),
+            actions: [
+              FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+            ],
           ),
         );
       }
-      await _loadPosts();
-    } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Rewrite failed: $e')));
     } finally {
       if (mounted) setState(() => _rewriting = false);
     }
@@ -164,7 +347,7 @@ class _StudioScreenState extends State<StudioScreen> {
       _posterAttempts[postId] = nextTry;
     });
     try {
-      final updated = await ApiClient.instance.postJson('/api/v1/posts/$postId/regenerate', {
+      final res = await ApiClient.instance.postJson('/api/v1/posts/$postId/regenerate', {
         'mode': 'render',
         'image_source': _imageSource,
         'design_mode': _designMode,
@@ -177,18 +360,32 @@ class _StudioScreenState extends State<StudioScreen> {
         'x_post_text': _xCtrl.text.trim(),
       });
       if (mounted) {
-        await _selectPost(updated);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Step 2 (${_ordinal(nextTry)} try) done! Visual: ${updated['image_provider'] ?? _imageSource} • Design: ${updated['design_mode'] ?? _designMode}',
+        await _showLiveStatusPopup(
+          title: 'Step 2: Regenerating Poster (${_ordinal(nextTry)} Try)',
+          postId: postId,
+          initialResponse: res,
+          doneLabel: 'Poster regenerated!',
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        showDialog<void>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Row(
+              children: [
+                Icon(Icons.error_outline, color: Colors.redAccent),
+                SizedBox(width: 10),
+                Text('Poster Render Failed'),
+              ],
             ),
+            content: SelectableText(e.toString().replaceFirst('Exception: ', '')),
+            actions: [
+              FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+            ],
           ),
         );
       }
-      await _loadPosts();
-    } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Poster render failed: $e')));
     } finally {
       if (mounted) setState(() => _rendering = false);
     }

@@ -1,4 +1,5 @@
 import hashlib
+import html as html_lib
 import re
 from datetime import datetime, timezone
 from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
@@ -28,17 +29,54 @@ def _sha256(val: str) -> str:
 def _clean_text(html_or_text: str) -> str:
     if not html_or_text:
         return ""
-    soup = BeautifulSoup(html_or_text, "html.parser")
-    return re.sub(r"\s+", " ", soup.get_text(" ", strip=True)).strip()
+    unescaped = html_lib.unescape(str(html_or_text))
+    soup = BeautifulSoup(unescaped, "html.parser")
+    text = soup.get_text(" ", strip=True)
+    # Run once more in case of double-escaped entities like &lt;p&gt;
+    if "<" in text and ">" in text:
+        text = BeautifulSoup(text, "html.parser").get_text(" ", strip=True)
+    return re.sub(r"\s+", " ", html_lib.unescape(text)).strip()
+
+
+def _is_likely_image_url(url: str | None) -> bool:
+    if not url or not url.startswith(("http://", "https://")):
+        return False
+    low = url.lower().split("?", 1)[0]
+    bad_markers = (".html", ".htm", ".mp4", ".m3u8", ".mp3", "dailymotion.com/player", "youtube.com/embed")
+    if any(b in url.lower() for b in bad_markers):
+        return False
+    good_exts = (".jpg", ".jpeg", ".png", ".webp", ".gif", ".avif")
+    return low.endswith(good_exts) or "image" in url.lower() or "img" in url.lower() or "media" in url.lower() or "static" in url.lower()
 
 
 def _extract_img_from_html(html_text: str) -> str | None:
     if not html_text:
         return None
-    soup = BeautifulSoup(html_text, "html.parser")
-    img = soup.find("img", src=True)
-    if img and img["src"].startswith(("http://", "https://")):
-        return img["src"].strip()
+    soup = BeautifulSoup(html_lib.unescape(html_text), "html.parser")
+    for img in soup.find_all("img", src=True):
+        src = img["src"].strip()
+        if _is_likely_image_url(src):
+            return src
+    return None
+
+
+def _fetch_og_image(article_url: str) -> str | None:
+    try:
+        r = httpx.get(
+            article_url,
+            timeout=6.0,
+            follow_redirects=True,
+            headers={"User-Agent": "Mozilla/5.0 PK24-NewsBot/1.0"},
+        )
+        if r.status_code != 200:
+            return None
+        soup = BeautifulSoup(r.text, "html.parser")
+        for prop in ("og:image", "twitter:image"):
+            tag = soup.find("meta", attrs={"property": prop}) or soup.find("meta", attrs={"name": prop})
+            if tag and tag.get("content") and _is_likely_image_url(tag["content"].strip()):
+                return tag["content"].strip()
+    except Exception:
+        return None
     return None
 
 
@@ -58,15 +96,24 @@ def _fetch_rss(url: str) -> list[dict]:
         raw_summary = getattr(entry, "summary", "") or getattr(entry, "description", "") or ""
         chosen_html = encoded_html if len(encoded_html) > len(raw_summary) else raw_summary
         body = _clean_text(chosen_html)
-        media_url = None
-        if getattr(entry, "media_content", None):
-            media_url = entry.media_content[0].get("url")
-        elif getattr(entry, "media_thumbnail", None):
-            media_url = entry.media_thumbnail[0].get("url")
-        elif getattr(entry, "enclosures", None):
-            media_url = entry.enclosures[0].get("href")
+
+        # Pick only real image URLs (skip Dailymotion/YouTube HTML player embeds)
+        candidates: list[str] = []
+        for mc in getattr(entry, "media_content", None) or []:
+            if mc.get("url"):
+                candidates.append(str(mc["url"]))
+        for mt in getattr(entry, "media_thumbnail", None) or []:
+            if mt.get("url"):
+                candidates.append(str(mt["url"]))
+        for enc in getattr(entry, "enclosures", None) or []:
+            if enc.get("href"):
+                candidates.append(str(enc["href"]))
+
+        media_url = next((c for c in candidates if _is_likely_image_url(c)), None)
         if not media_url:
             media_url = _extract_img_from_html(encoded_html) or _extract_img_from_html(raw_summary)
+        if not media_url:
+            media_url = _fetch_og_image(link)
 
         pub_dt = None
         if getattr(entry, "published_parsed", None):

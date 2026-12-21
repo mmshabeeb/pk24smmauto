@@ -58,9 +58,10 @@ services:
     image: chrislusf/seaweedfs:latest
     container_name: pk24-smm-storage
     restart: unless-stopped
-    command: ["server", "-s3", "-s3.port=9000", "-s3.allowEmptyFolder=true", "-dir=/data", "-ip=minio"]
+    command: ["server", "-s3", "-s3.port=9000", "-s3.allowEmptyFolder=true", "-s3.config=/etc/seaweedfs/s3.json", "-dir=/data", "-ip=minio"]
     volumes:
       - pk24_smm_miniodata:/data
+      - ./s3.json:/etc/seaweedfs/s3.json:ro
 
   api:
     build:

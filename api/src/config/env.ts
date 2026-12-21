@@ -9,8 +9,8 @@ const envSchema = z.object({
   REDIS_URL: z.string().default('redis://localhost:6379/0'),
   JWT_ACCESS_SECRET: z.string().min(16).default('change-me-access-secret-min-32-chars'),
   JWT_REFRESH_SECRET: z.string().min(16).default('change-me-refresh-secret-min-32-chars'),
-  JWT_ACCESS_EXPIRES_IN: z.string().default('15m'),
-  JWT_REFRESH_EXPIRES_IN: z.string().default('7d'),
+  JWT_ACCESS_EXPIRES_IN: z.string().default('7d'),
+  JWT_REFRESH_EXPIRES_IN: z.string().default('30d'),
   ENCRYPTION_KEY: z
     .string()
     .regex(/^[0-9a-fA-F]{64}$/, 'ENCRYPTION_KEY must be a 64-character hex string (32 bytes)')

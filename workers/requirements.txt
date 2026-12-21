@@ -1,5 +1,6 @@
 celery[redis]==5.4.0
 redis==5.2.0
+packaging>=24.0
 pydantic-settings==2.6.1
 psycopg[binary]==3.2.3
 boto3==1.35.76

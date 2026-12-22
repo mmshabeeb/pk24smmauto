@@ -12,6 +12,7 @@ const updatePostSchema = z.object({
   social_caption: z.string().max(2200).optional(),
   x_post_text: z.string().max(280).optional(),
   hashtags: z.array(z.string()).optional(),
+  layout_json: z.record(z.unknown()).optional(),
   template_id: z.string().uuid().optional(),
 });
 
@@ -79,7 +80,7 @@ export async function postsRoutes(app: FastifyInstance) {
     for (const [k, v] of Object.entries(parsed.data)) {
       if (v === undefined) continue;
       fields.push(`${k} = $${idx++}`);
-      values.push(v);
+      values.push(k === 'layout_json' ? JSON.stringify(v) : v);
     }
     if (fields.length === 0) return reply.code(400).send({ error: 'No fields to update' });
     fields.push(`updated_at = NOW()`);

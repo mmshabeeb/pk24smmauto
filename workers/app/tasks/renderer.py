@@ -28,6 +28,46 @@ def _compute_headline_size(text: str, width: int) -> int:
     return 76
 
 
+def _build_layout_override_css(layout: dict | None) -> str:
+    """Translates interactive Flutter editor layout_json into exact CSS rules for all 7 layers."""
+    if not isinstance(layout, dict) or not layout:
+        return ""
+    rules: list[str] = []
+    selector_map = {
+        "logo": ".pk-logo-wrap",
+        "date": ".date-wrap",
+        "kicker": ".kicker",
+        "headline": ".headline",
+        "attrib": ".attrib-row",
+        "subcard": ".sub-card",
+        "hero": ".hero-cutout, .hero-photo",
+    }
+    for key, sel in selector_map.items():
+        cfg = layout.get(key)
+        if not isinstance(cfg, dict):
+            continue
+        decls: list[str] = []
+        if cfg.get("visible") is False:
+            decls.append("display: none !important;")
+        else:
+            x = cfg.get("x")
+            y = cfg.get("y")
+            scale = cfg.get("scale", 1.0)
+            fs = cfg.get("font_size")
+            mw = cfg.get("max_width")
+            if x is not None and y is not None:
+                decls.append(f"position: fixed !important; left: {float(x):.1f}px !important; top: {float(y):.1f}px !important; right: auto !important; bottom: auto !important; margin: 0 !important;")
+            if scale is not None:
+                decls.append(f"transform: scale({float(scale):.3f}) !important; transform-origin: top left !important;")
+            if fs is not None and key in ("kicker", "headline", "attrib", "subcard"):
+                decls.append(f"font-size: {float(fs):.1f}px !important;")
+            if mw is not None and key in ("headline", "subcard"):
+                decls.append(f"width: {float(mw):.1f}px !important; max-width: {float(mw):.1f}px !important;")
+        if decls:
+            rules.append(f"{sel} {{ {' '.join(decls)} }}")
+    return "\n".join(rules)
+
+
 def _highlight_tail_words(text: str, tail_count: int = 2) -> str:
     """Renders the iconic PK24 style: white lead words + coral-red final punch words."""
     words = (text or "").strip().split()
@@ -202,11 +242,12 @@ def render_poster(self, post_id: str) -> dict:
             photo_fade_tag = ""
             engine_label = "pk24-text-only"
 
+        override_css = _build_layout_override_css(post.get("layout_json"))
         raw_html = TEMPLATE_PATH.read_text(encoding="utf-8")
         rendered_html = (
             raw_html.replace("{{WIDTH}}", str(width))
             .replace("{{HEIGHT}}", str(height))
-            .replace("{{HERO_CSS}}", hero_css)
+            .replace("{{HERO_CSS}}", f"{hero_css}\n{override_css}")
             .replace("{{HERO_IMG_TAG}}", hero_img_tag)
             .replace("{{PHOTO_FADE_TAG}}", photo_fade_tag)
             .replace("{{DATE_DAY}}", date_day)

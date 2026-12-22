@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../core/api_client.dart';
+import 'poster_editor_dialog.dart';
 
 class StudioScreen extends StatefulWidget {
   const StudioScreen({super.key});
@@ -337,6 +338,43 @@ class _StudioScreenState extends State<StudioScreen> {
     }
   }
 
+  Future<void> _openLayerEditor() async {
+    if (_selected == null) return;
+    final post = _selected!;
+    await showDialog<void>(
+      context: context,
+      builder: (_) => PosterEditorDialog(
+        post: post,
+        kicker: _badgeCtrl.text.trim(),
+        headline: _headlineCtrl.text.trim(),
+        subheadline: _subCtrl.text.trim(),
+        heroImageUrl: post['final_poster_url']?.toString(),
+        onSaveAndRender: (layoutJson) async {
+          final postId = post['id'].toString();
+          await ApiClient.instance.patchJson('/api/v1/posts/$postId', {
+            'layout_json': layoutJson,
+            'category_badge': _badgeCtrl.text.trim(),
+            'poster_headline': _headlineCtrl.text.trim(),
+            'poster_subheadline': _subCtrl.text.trim(),
+          });
+          final res = await ApiClient.instance.postJson('/api/v1/posts/$postId/regenerate', {
+            'mode': 'render',
+            'image_source': _imageSource,
+            'design_mode': 'preset',
+          });
+          if (mounted) {
+            await _showLiveStatusPopup(
+              title: 'Rendering Custom Poster Layout',
+              postId: postId,
+              initialResponse: res,
+              doneLabel: 'Custom poster layout rendered!',
+            );
+          }
+        },
+      ),
+    );
+  }
+
   /// Step 2: Regenerate 1080x1350 branded PK24 poster using original news image or AI image + regenerated text
   Future<void> _step2RegeneratePoster() async {
     if (_selected == null) return;
@@ -671,6 +709,15 @@ class _StudioScreenState extends State<StudioScreen> {
                                                               style: const TextStyle(color: Colors.white60),
                                                             ),
                                                           ),
+                                              ),
+                                            ),
+                                            const SizedBox(height: 10),
+                                            OutlinedButton.icon(
+                                              onPressed: _selected != null ? _openLayerEditor : null,
+                                              icon: const Icon(Icons.edit_outlined, size: 18),
+                                              label: const Text('Edit Poster Layers (Drag & Resize)'),
+                                              style: OutlinedButton.styleFrom(
+                                                padding: const EdgeInsets.symmetric(vertical: 12),
                                               ),
                                             ),
                                             const SizedBox(height: 8),

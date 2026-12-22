@@ -106,6 +106,7 @@ CREATE TABLE IF NOT EXISTS generated_posts (
   image_prompt TEXT,
   bg_image_url TEXT,
   final_poster_url TEXT,
+  layout_json JSONB,
   template_id UUID REFERENCES poster_templates(id) ON DELETE SET NULL,
   version INT NOT NULL DEFAULT 1,
   status VARCHAR(25) NOT NULL DEFAULT 'generating'

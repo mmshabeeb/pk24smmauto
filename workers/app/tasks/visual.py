@@ -41,7 +41,12 @@ def generate_background_and_render(self, post_id: str, reuse_prompt: bool = Fals
             prompt_text = spec.full_prompt
 
         img_provider = get_image_provider(post["image_provider"])
-        bg_bytes = img_provider.generate_background(prompt_text, width, height)
+        try:
+            bg_bytes = img_provider.generate_background(prompt_text, width, height)
+        except Exception:
+            # Graceful fallback to verified free keyless Pollinations Image if paid/Imagen model returns 404/quota error
+            from app.providers.free_providers import PollinationsImageProvider
+            bg_bytes = PollinationsImageProvider().generate_background(prompt_text, width, height)
         bg_url = upload_bytes(f"backgrounds/{post_id}-v{post['version']}.png", bg_bytes, "image/png")
 
         with get_conn() as conn:

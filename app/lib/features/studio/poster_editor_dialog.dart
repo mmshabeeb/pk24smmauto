@@ -11,6 +11,10 @@ class PosterLayer {
     this.visible = true,
     this.fontSize,
     this.maxWidth,
+    this.opacity = 1.0,
+    this.removeBg = true,
+    this.blendTop = false,
+    this.blendBottom = false,
   });
 
   final String id;
@@ -21,14 +25,22 @@ class PosterLayer {
   bool visible;
   double? fontSize;
   double? maxWidth;
+  double opacity; // 0.1 .. 1.0
+  bool removeBg;
+  bool blendTop;
+  bool blendBottom;
 
   Map<String, dynamic> toJson() => {
         'x': x.round(),
         'y': y.round(),
         'scale': double.parse(scale.toStringAsFixed(3)),
         'visible': visible,
+        'opacity': double.parse(opacity.toStringAsFixed(2)),
         if (fontSize != null) 'font_size': fontSize!.round(),
         if (maxWidth != null) 'max_width': maxWidth!.round(),
+        if (id == 'hero') 'remove_bg': removeBg,
+        if (id == 'hero') 'blend_top': blendTop,
+        if (id == 'hero') 'blend_bottom': blendBottom,
       };
 
   static PosterLayer fromDefaults(
@@ -40,6 +52,9 @@ class PosterLayer {
     Map<String, dynamic>? saved, {
     double? dFontSize,
     double? dMaxWidth,
+    bool dRemoveBg = true,
+    bool dBlendTop = false,
+    bool dBlendBottom = false,
   }) {
     final s = saved?[id] is Map ? Map<String, dynamic>.from(saved![id] as Map) : null;
     return PosterLayer(
@@ -51,6 +66,10 @@ class PosterLayer {
       visible: s?['visible'] == null ? true : s!['visible'] == true,
       fontSize: (s?['font_size'] as num?)?.toDouble() ?? dFontSize,
       maxWidth: (s?['max_width'] as num?)?.toDouble() ?? dMaxWidth,
+      opacity: (s?['opacity'] as num?)?.toDouble() ?? 1.0,
+      removeBg: s?['remove_bg'] == null ? dRemoveBg : s!['remove_bg'] == true,
+      blendTop: s?['blend_top'] == true || (s?['blend_top'] == null && dBlendTop),
+      blendBottom: s?['blend_bottom'] == true || (s?['blend_bottom'] == null && dBlendBottom),
     );
   }
 }
@@ -93,7 +112,7 @@ class _PosterEditorDialogState extends State<PosterEditorDialog> {
 
   void _initLayers(Map<String, dynamic>? saved) {
     _layers = [
-      PosterLayer.fromDefaults('hero', 'Hero Image / Cutout', 320, 620, 1.0, saved, dMaxWidth: 740),
+      PosterLayer.fromDefaults('hero', 'Hero Image / Cutout', 0, 620, 1.0, saved, dMaxWidth: 1080, dRemoveBg: true, dBlendTop: false, dBlendBottom: false),
       PosterLayer.fromDefaults('logo', 'PRIME KERALA 24x7 Logo', 52, 40, 1.0, saved),
       PosterLayer.fromDefaults('date', 'Date & Domain', 790, 52, 1.0, saved),
       PosterLayer.fromDefaults('kicker', 'Category Kicker', 60, 205, 1.0, saved, dFontSize: 36),
@@ -225,13 +244,39 @@ class _PosterEditorDialogState extends State<PosterEditorDialog> {
       case 'hero':
       default:
         final imgUrl = widget.heroImageUrl;
-        return Container(
-          width: layer.maxWidth ?? 700,
-          height: 620,
-          alignment: Alignment.bottomRight,
-          child: imgUrl != null && imgUrl.isNotEmpty
-              ? Image.network(imgUrl, fit: BoxFit.contain, errorBuilder: (_, __, ___) => _heroPlaceholder())
-              : _heroPlaceholder(),
+        Widget img = imgUrl != null && imgUrl.isNotEmpty
+            ? Image.network(imgUrl, fit: BoxFit.contain, alignment: Alignment.topLeft, errorBuilder: (_, __, ___) => _heroPlaceholder())
+            : _heroPlaceholder();
+
+        if (layer.blendTop || layer.blendBottom) {
+          img = ShaderMask(
+            blendMode: BlendMode.dstIn,
+            shaderCallback: (bounds) => LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                layer.blendTop ? Colors.transparent : Colors.black,
+                Colors.black,
+                Colors.black,
+                layer.blendBottom ? Colors.transparent : Colors.black,
+              ],
+              stops: [
+                0.0,
+                layer.blendTop ? 0.28 : 0.0,
+                layer.blendBottom ? 0.72 : 1.0,
+                1.0,
+              ],
+            ).createShader(bounds),
+            child: img,
+          );
+        }
+
+        return Opacity(
+          opacity: layer.opacity.clamp(0.1, 1.0),
+          child: SizedBox(
+            width: layer.maxWidth ?? 1080,
+            child: img,
+          ),
         );
     }
   }
@@ -423,7 +468,41 @@ class _PosterEditorDialogState extends State<PosterEditorDialog> {
                               onChanged: (v) => setState(() => _selected.maxWidth = v),
                             ),
                           ],
+                          Text('Opacity: ${(_selected.opacity * 100).round()}%', style: const TextStyle(fontSize: 12)),
+                          Slider(
+                            min: 0.1,
+                            max: 1.0,
+                            value: _selected.opacity.clamp(0.1, 1.0),
+                            onChanged: (v) => setState(() => _selected.opacity = v),
+                          ),
+                          if (_selected.id == 'hero') ...[
+                            const Divider(height: 20, color: Colors.white12),
+                            const Text('IMAGE EFFECTS', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Colors.white54)),
+                            SwitchListTile(
+                              dense: true,
+                              contentPadding: EdgeInsets.zero,
+                              title: const Text('Remove BG (Cutout)', style: TextStyle(fontSize: 12.5)),
+                              value: _selected.removeBg,
+                              onChanged: (v) => setState(() => _selected.removeBg = v),
+                            ),
+                            SwitchListTile(
+                              dense: true,
+                              contentPadding: EdgeInsets.zero,
+                              title: const Text('Blend Top Edge', style: TextStyle(fontSize: 12.5)),
+                              value: _selected.blendTop,
+                              onChanged: (v) => setState(() => _selected.blendTop = v),
+                            ),
+                            SwitchListTile(
+                              dense: true,
+                              contentPadding: EdgeInsets.zero,
+                              title: const Text('Blend Bottom Edge', style: TextStyle(fontSize: 12.5)),
+                              value: _selected.blendBottom,
+                              onChanged: (v) => setState(() => _selected.blendBottom = v),
+                            ),
+                            const Divider(height: 12, color: Colors.white12),
+                          ],
                           SwitchListTile(
+                            dense: true,
                             contentPadding: EdgeInsets.zero,
                             title: const Text('Visible', style: TextStyle(fontSize: 13)),
                             value: _selected.visible,

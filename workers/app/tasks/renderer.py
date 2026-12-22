@@ -53,16 +53,29 @@ def _build_layout_override_css(layout: dict | None) -> str:
             x = cfg.get("x")
             y = cfg.get("y")
             scale = cfg.get("scale", 1.0)
+            opacity = cfg.get("opacity", 1.0)
             fs = cfg.get("font_size")
             mw = cfg.get("max_width")
             if x is not None and y is not None:
                 decls.append(f"position: fixed !important; left: {float(x):.1f}px !important; top: {float(y):.1f}px !important; right: auto !important; bottom: auto !important; margin: 0 !important;")
             if scale is not None:
                 decls.append(f"transform: scale({float(scale):.3f}) !important; transform-origin: top left !important;")
+            if opacity is not None:
+                decls.append(f"opacity: {max(0.05, min(1.0, float(opacity))):.3f} !important;")
             if fs is not None and key in ("kicker", "headline", "attrib", "subcard"):
                 decls.append(f"font-size: {float(fs):.1f}px !important;")
             if mw is not None and key in ("headline", "subcard"):
                 decls.append(f"width: {float(mw):.1f}px !important; max-width: {float(mw):.1f}px !important;")
+            if key == "hero":
+                if mw is not None:
+                    decls.append(f"width: {float(mw):.1f}px !important; max-width: none !important; height: auto !important; max-height: none !important; object-fit: contain !important; object-position: top left !important;")
+                b_top = bool(cfg.get("blend_top", False))
+                b_bot = bool(cfg.get("blend_bottom", False))
+                if b_top or b_bot:
+                    s_top = "rgba(0,0,0,0) 0%, rgba(0,0,0,1) 28%" if b_top else "rgba(0,0,0,1) 0%"
+                    s_bot = "rgba(0,0,0,1) 72%, rgba(0,0,0,0) 100%" if b_bot else "rgba(0,0,0,1) 100%"
+                    mask_val = f"linear-gradient(to bottom, {s_top}, {s_bot})"
+                    decls.append(f"mask-image: {mask_val} !important; -webkit-mask-image: {mask_val} !important;")
         if decls:
             rules.append(f"{sel} {{ {' '.join(decls)} }}")
     return "\n".join(rules)
@@ -212,9 +225,13 @@ def render_poster(self, post_id: str) -> dict:
         fx = face["focus_x_pct"] if face else 50
         fy = face["focus_y_pct"] if face else 22
 
-        # Try clean local rembg cutout first (places person bottom-right like PK24 reference posters!)
+        layout_dict = post.get("layout_json") if isinstance(post.get("layout_json"), dict) else {}
+        hero_cfg = layout_dict.get("hero") if isinstance(layout_dict.get("hero"), dict) else {}
+        want_remove_bg = hero_cfg.get("remove_bg", True) is not False
+
+        # Respect user's Remove BG toggle in the Interactive Poster Editor!
         clean_hero_url = None
-        cutout_bytes = _cutout_person_local(img_bytes) if img_bytes else None
+        cutout_bytes = (_cutout_person_local(img_bytes) if (img_bytes and want_remove_bg) else None)
         if cutout_bytes:
             # Persist clean transparent cutout PNG so the Interactive Layer Editor shows ONLY the person (zero baked text!)
             clean_hero_url = upload_bytes(f"cutouts/{post_id}-v{post['version']}.png", cutout_bytes, "image/png")

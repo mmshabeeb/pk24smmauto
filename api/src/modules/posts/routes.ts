@@ -18,9 +18,11 @@ const updatePostSchema = z.object({
 
 const regenerateSchema = z.object({
   mode: z.enum(['full', 'image', 'render']).default('image'),
+  image_source: z.enum(['original', 'auto_free', 'pollinations', 'gemini', 'openai']).optional(),
+  design_mode: z.enum(['preset', 'claude_preset', 'ai_fresh']).optional(),
   custom_image_prompt: z.string().max(1500).optional(),
-  ai_provider: z.enum(['mock', 'gemini', 'openai', 'anthropic']).optional(),
-  image_provider: z.enum(['mock', 'gemini', 'openai']).optional(),
+  ai_provider: z.enum(['mock', 'pollinations', 'groq', 'openrouter', 'gemini', 'openai', 'anthropic', 'auto_free']).optional(),
+  image_provider: z.enum(['mock', 'pollinations', 'gemini', 'openai', 'auto_free']).optional(),
   template_id: z.string().uuid().optional(),
 });
 
@@ -141,8 +143,12 @@ export async function postsRoutes(app: FastifyInstance) {
     if (!parsed.success) {
       return reply.code(400).send({ error: 'Validation failed', details: parsed.error.flatten() });
     }
-    const { mode, custom_image_prompt, ai_provider, image_provider, template_id } = parsed.data;
-    const nextStatus = mode === 'full' ? 'rewriting' : mode === 'image' ? 'imaging' : 'rendering';
+    const { mode, image_source, custom_image_prompt, ai_provider, image_provider, template_id } = parsed.data;
+    const useAiBg = image_source && image_source !== 'original';
+    const effectiveMode = useAiBg ? 'image' : mode;
+    const nextStatus = effectiveMode === 'full' ? 'rewriting' : effectiveMode === 'image' ? 'imaging' : 'rendering';
+    const resolvedImgProvider =
+      useAiBg ? (image_source === 'auto_free' ? 'pollinations' : image_source) : image_provider;
 
     const updates = [
       `status = $2`,
@@ -160,8 +166,8 @@ export async function postsRoutes(app: FastifyInstance) {
       params.push(ai_provider);
       updates.push(`ai_provider = $${params.length}`);
     }
-    if (image_provider) {
-      params.push(image_provider);
+    if (resolvedImgProvider) {
+      params.push(resolvedImgProvider);
       updates.push(`image_provider = $${params.length}`);
     }
     if (template_id) {
@@ -175,13 +181,13 @@ export async function postsRoutes(app: FastifyInstance) {
     );
     if (res.rowCount === 0) return reply.code(404).send({ error: 'Post not found' });
 
-    if (mode === 'full') {
+    if (effectiveMode === 'full') {
       await sendCeleryTask(
         'app.tasks.rewriter.run_article_pipeline',
         { post_id: id, article_id: res.rows[0].raw_article_id },
         'ai'
       );
-    } else if (mode === 'image') {
+    } else if (effectiveMode === 'image') {
       await sendCeleryTask(
         'app.tasks.visual.generate_background_and_render',
         { post_id: id, reuse_prompt: Boolean(custom_image_prompt) },

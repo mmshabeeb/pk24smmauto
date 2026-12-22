@@ -5,7 +5,7 @@ import os
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 import httpx
-from PIL import Image
+from PIL import Image, ImageFilter
 from playwright.sync_api import sync_playwright
 from app.celery_app import celery_app
 from app.config import settings
@@ -57,7 +57,10 @@ def _build_layout_override_css(layout: dict | None) -> str:
             fs = cfg.get("font_size")
             mw = cfg.get("max_width")
             if x is not None and y is not None:
-                decls.append(f"position: fixed !important; left: {float(x):.1f}px !important; top: {float(y):.1f}px !important; right: auto !important; bottom: auto !important; margin: 0 !important;")
+                decls.append(
+                    f"position: fixed !important; left: {float(x):.1f}px !important; top: {float(y):.1f}px !important; "
+                    "right: auto !important; bottom: auto !important; margin: 0 !important;"
+                )
             if scale is not None:
                 decls.append(f"transform: scale({float(scale):.3f}) !important; transform-origin: top left !important;")
             if opacity is not None:
@@ -68,7 +71,10 @@ def _build_layout_override_css(layout: dict | None) -> str:
                 decls.append(f"width: {float(mw):.1f}px !important; max-width: {float(mw):.1f}px !important;")
             if key == "hero":
                 if mw is not None:
-                    decls.append(f"width: {float(mw):.1f}px !important; max-width: none !important; height: auto !important; max-height: none !important; object-fit: contain !important; object-position: top left !important;")
+                    decls.append(
+                        f"width: {float(mw):.1f}px !important; max-width: none !important; "
+                        "height: auto !important; max-height: none !important; object-fit: contain !important; object-position: top left !important;"
+                    )
                 b_top = bool(cfg.get("blend_top", False))
                 b_bot = bool(cfg.get("blend_bottom", False))
                 if b_top or b_bot:
@@ -117,6 +123,7 @@ def _fetch_image_bytes(url: str | None) -> tuple[bytes, str]:
 
 
 def _detect_face_opencv(img_bytes: bytes) -> dict | None:
+    """Detects prominent human face(s) via free local OpenCV Haar Cascade (~50ms CPU)."""
     if not img_bytes:
         return None
     try:
@@ -131,31 +138,54 @@ def _detect_face_opencv(img_bytes: bytes) -> dict | None:
         gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
         cascade_path = cv2.data.haarcascades + "haarcascade_frontalface_default.xml"
         detector = cv2.CascadeClassifier(cascade_path)
-        faces = detector.detectMultiScale(gray, scaleFactor=1.1, minNeighbors=5, minSize=(40, 40))
+        faces = detector.detectMultiScale(gray, scaleFactor=1.1, minNeighbors=5, minSize=(45, 45))
         if len(faces) == 0:
             return None
         x, y, fw, fh = max(faces, key=lambda f: f[2] * f[3])
+        area_ratio = (fw * fh) / float(max(1, w * h))
         cx_pct = int(max(0, min(100, round(((x + fw / 2.0) / w) * 100))))
         cy_pct = int(max(0, min(100, round(((y + fh * 0.45) / h) * 100))))
-        return {"focus_x_pct": cx_pct, "focus_y_pct": cy_pct, "engine": "local-opencv"}
+        return {
+            "focus_x_pct": cx_pct,
+            "focus_y_pct": cy_pct,
+            "face_count": len(faces),
+            "area_ratio": round(area_ratio, 4),
+            "is_portrait": area_ratio >= 0.025 and len(faces) <= 2,
+            "engine": "local-opencv",
+        }
     except Exception:
         return None
 
 
 def _cutout_person_local(img_bytes: bytes) -> bytes | None:
-    """100% FREE local CPU person cutout via rembg u2netp (~4.5MB)."""
+    """
+    Free local CPU person cutout via rembg u2netp (~4.5MB) with strict QUALITY GATE:
+    - Discards broken sliver masks (< 12% opaque) or failed removals (> 92% opaque)
+    - Applies subtle Gaussian alpha feathering for smooth, natural portrait edges
+    """
     if not ENABLE_LOCAL_CUTOUT or not img_bytes:
         return None
     try:
+        import numpy as np
         from rembg import new_session, remove
 
         session = new_session("u2netp")
         out = remove(img_bytes, session=session)
         pil_img = Image.open(io.BytesIO(out)).convert("RGBA")
+        alpha = np.array(pil_img.getchannel("A"))
+        fg_ratio = float((alpha > 128).sum()) / float(max(1, alpha.size))
+
+        # Quality gate: reject tiny random slivers (rockets, weapons) or un-removed scenes
+        if fg_ratio < 0.12 or fg_ratio > 0.92:
+            return None
+
+        # Subtle edge feathering so cutout blends cleanly onto crimson PK24 backdrop
+        feathered = pil_img.getchannel("A").filter(ImageFilter.GaussianBlur(radius=1.4))
+        pil_img.putalpha(feathered)
+
         bbox = pil_img.getbbox()
         if bbox is None:
             return None
-        # Crop transparent outer padding so the person fills the bottom-right slot boldly!
         cropped = pil_img.crop(bbox)
         buf = io.BytesIO()
         cropped.save(buf, format="PNG")
@@ -217,6 +247,7 @@ def render_poster(self, post_id: str) -> dict:
         )
         attrib_text = "PRIME KERALA 24x7"
 
+        # Prefer AI-generated background if explicitly requested; otherwise use original news photo
         img_bytes, img_ct = _fetch_image_bytes(post.get("orig_media_url"))
         if not img_bytes:
             img_bytes, img_ct = _fetch_image_bytes(post.get("bg_image_url"))
@@ -227,36 +258,44 @@ def render_poster(self, post_id: str) -> dict:
 
         layout_dict = post.get("layout_json") if isinstance(post.get("layout_json"), dict) else {}
         hero_cfg = layout_dict.get("hero") if isinstance(layout_dict.get("hero"), dict) else {}
-        want_remove_bg = hero_cfg.get("remove_bg", True) is not False
 
-        # Respect user's Remove BG toggle in the Interactive Poster Editor!
+        # Smart Auto-Detect vs Manual Override:
+        # - Manual toggle in Layer Editor ALWAYS wins (remove_bg: true/false)
+        # - Otherwise, run rembg cutout ONLY on clear portrait photos (never on Starship/crime scenes!)
+        if "remove_bg" in hero_cfg:
+            want_remove_bg = bool(hero_cfg["remove_bg"])
+        else:
+            want_remove_bg = bool(face and face.get("is_portrait"))
+
         clean_hero_url = None
-        cutout_bytes = (_cutout_person_local(img_bytes) if (img_bytes and want_remove_bg) else None)
+        cutout_bytes = _cutout_person_local(img_bytes) if (img_bytes and want_remove_bg) else None
+
         if cutout_bytes:
-            # Persist clean transparent cutout PNG so the Interactive Layer Editor shows ONLY the person (zero baked text!)
             clean_hero_url = upload_bytes(f"cutouts/{post_id}-v{post['version']}.png", cutout_bytes, "image/png")
             data_uri = f"data:image/png;base64,{base64.b64encode(cutout_bytes).decode('ascii')}"
             hero_css = (
-                ".hero-cutout { position: absolute; right: -20px; bottom: 0; "
-                "max-width: 720px; max-height: 760px; width: auto; height: 700px; "
+                ".hero-cutout { position: absolute; right: 0; bottom: 0; "
+                "max-width: 680px; max-height: 700px; width: auto; height: 660px; "
                 "object-fit: contain; object-position: bottom right; z-index: 8; "
-                "filter: drop-shadow(-12px 12px 32px rgba(0,0,0,0.68)); }"
+                "filter: drop-shadow(-10px 10px 28px rgba(0,0,0,0.62)); }"
             )
             hero_img_tag = f'<img class="hero-cutout" src="{data_uri}" />'
             photo_fade_tag = ""
-            engine_label = f"{face['engine'] if face else 'default'}+rembg-u2netp-pk24"
+            engine_label = "portrait-cutout-pk24"
         elif img_bytes:
             clean_hero_url = post.get("bg_image_url") or post.get("orig_media_url")
             data_uri = f"data:{img_ct};base64,{base64.b64encode(img_bytes).decode('ascii')}"
+            # Full news scene mode (Starship, accidents, rallies, G20, wide shots):
+            # Placed cleanly across the bottom 52% with smooth crimson fade up into the backdrop!
             hero_css = (
                 ".hero-photo { position: absolute; left: 0; right: 0; bottom: 0; "
-                f"width: {width}px; height: 700px; object-fit: cover; object-position: {fx}% {fy}%; z-index: 4; }}"
-                ".photo-fade { position: absolute; left: 0; right: 0; bottom: 0; height: 760px; z-index: 6; "
-                "background: linear-gradient(180deg, #1E0305 0%, rgba(30,3,5,0.88) 16%, rgba(30,3,5,0.22) 48%, rgba(12,1,2,0.0) 80%); }"
+                f"width: {width}px; height: 680px; object-fit: cover; object-position: {fx}% {fy}%; z-index: 4; }}"
+                ".photo-fade { position: absolute; left: 0; right: 0; bottom: 0; height: 740px; z-index: 6; "
+                "background: linear-gradient(180deg, #1E0305 0%, rgba(30,3,5,0.92) 18%, rgba(30,3,5,0.28) 48%, rgba(12,1,2,0.0) 82%); }"
             )
             hero_img_tag = f'<img class="hero-photo" src="{data_uri}" />'
             photo_fade_tag = '<div class="photo-fade"></div>'
-            engine_label = f"{face['engine'] if face else 'default'}-pk24-scene"
+            engine_label = "full-scene-blend-pk24"
         else:
             hero_css = ""
             hero_img_tag = ""

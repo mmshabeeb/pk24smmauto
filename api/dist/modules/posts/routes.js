@@ -34,26 +34,36 @@ export async function postsRoutes(app) {
             where = `WHERE gp.status = $1`;
         }
         params.push(limit);
-        const res = await query(`SELECT gp.*, a.title AS original_title, a.source_url, s.name AS source_name
+        const res = await query(`SELECT gp.*, a.title AS original_title, a.source_url, a.media_url AS orig_media_url, s.name AS source_name
        FROM generated_posts gp
        JOIN raw_articles a ON a.id = gp.raw_article_id
        JOIN sources s ON s.id = a.source_id
        ${where}
        ORDER BY gp.updated_at DESC
        LIMIT $${params.length}`, params);
-        return { items: res.rows };
+        const items = res.rows.map((row) => ({
+            ...row,
+            hero_layer_url: row.bg_image_url ||
+                (row.orig_media_url ? `/api/v1/image-proxy?url=${encodeURIComponent(String(row.orig_media_url))}` : null),
+        }));
+        return { items };
     });
     app.get('/api/v1/posts/:id', { preHandler: [requireAuth] }, async (request, reply) => {
         const { id } = request.params;
         const res = await query(`SELECT gp.*, a.title AS original_title, a.body_text AS original_body,
-              a.source_url, s.name AS source_name, s.platform AS source_platform
+              a.source_url, a.media_url AS orig_media_url, s.name AS source_name, s.platform AS source_platform
        FROM generated_posts gp
        JOIN raw_articles a ON a.id = gp.raw_article_id
        JOIN sources s ON s.id = a.source_id
        WHERE gp.id = $1`, [id]);
         if (res.rowCount === 0)
             return reply.code(404).send({ error: 'Post not found' });
-        return res.rows[0];
+        const row = res.rows[0];
+        return {
+            ...row,
+            hero_layer_url: row.bg_image_url ||
+                (row.orig_media_url ? `/api/v1/image-proxy?url=${encodeURIComponent(String(row.orig_media_url))}` : null),
+        };
     });
     app.patch('/api/v1/posts/:id', { preHandler: [requireAuth] }, async (request, reply) => {
         const { id } = request.params;

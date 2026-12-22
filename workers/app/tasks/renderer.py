@@ -213,8 +213,11 @@ def render_poster(self, post_id: str) -> dict:
         fy = face["focus_y_pct"] if face else 22
 
         # Try clean local rembg cutout first (places person bottom-right like PK24 reference posters!)
+        clean_hero_url = None
         cutout_bytes = _cutout_person_local(img_bytes) if img_bytes else None
         if cutout_bytes:
+            # Persist clean transparent cutout PNG so the Interactive Layer Editor shows ONLY the person (zero baked text!)
+            clean_hero_url = upload_bytes(f"cutouts/{post_id}-v{post['version']}.png", cutout_bytes, "image/png")
             data_uri = f"data:image/png;base64,{base64.b64encode(cutout_bytes).decode('ascii')}"
             hero_css = (
                 ".hero-cutout { position: absolute; right: -20px; bottom: 0; "
@@ -226,6 +229,7 @@ def render_poster(self, post_id: str) -> dict:
             photo_fade_tag = ""
             engine_label = f"{face['engine'] if face else 'default'}+rembg-u2netp-pk24"
         elif img_bytes:
+            clean_hero_url = post.get("bg_image_url") or post.get("orig_media_url")
             data_uri = f"data:{img_ct};base64,{base64.b64encode(img_bytes).decode('ascii')}"
             hero_css = (
                 ".hero-photo { position: absolute; left: 0; right: 0; bottom: 0; "
@@ -277,13 +281,14 @@ def render_poster(self, post_id: str) -> dict:
                 """
                 UPDATE generated_posts
                 SET final_poster_url = %s,
+                    bg_image_url = COALESCE(%s, bg_image_url),
                     image_prompt = %s,
                     status = 'ready',
                     error_message = NULL,
                     updated_at = NOW()
                 WHERE id = %s
                 """,
-                (poster_url, f"[{engine_label}] PK24 Signature 4:5 poster", post_id),
+                (poster_url, clean_hero_url, f"[{engine_label}] PK24 Signature 4:5 poster", post_id),
             )
 
         return {"post_id": post_id, "final_poster_url": poster_url, "engine": engine_label}

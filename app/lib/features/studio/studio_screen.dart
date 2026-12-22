@@ -348,7 +348,7 @@ class _StudioScreenState extends State<StudioScreen> {
         kicker: _badgeCtrl.text.trim(),
         headline: _headlineCtrl.text.trim(),
         subheadline: _subCtrl.text.trim(),
-        heroImageUrl: post['final_poster_url']?.toString(),
+        heroImageUrl: post['hero_layer_url']?.toString() ?? post['bg_image_url']?.toString(),
         onSaveAndRender: (layoutJson) async {
           final postId = post['id'].toString();
           await ApiClient.instance.patchJson('/api/v1/posts/$postId', {

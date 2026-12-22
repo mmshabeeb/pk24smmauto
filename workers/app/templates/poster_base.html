@@ -5,14 +5,31 @@
   <style>
     @font-face {
       font-family: "PK24Headline";
-      src: local("Baloo Chettan 2 ExtraBold"), local("Baloo Chettan 2"), url("file:///usr/share/fonts/truetype/pk24/BalooChettan2-ExtraBold.ttf") format("truetype");
-      font-weight: 800;
+      src: url("file:///app/app/templates/fonts/PrimeKeralaSans-Headline.ttf") format("truetype"),
+           local("Prime Kerala Sans Headline"),
+           local("Prime Kerala Sans");
+      font-weight: 400 900;
+      font-style: normal;
+    }
+    @font-face {
+      font-family: "PK24HeadlineWide";
+      src: url("file:///app/app/templates/fonts/PrimeKeralaSans-HeadlineWide.ttf") format("truetype");
+      font-weight: 400 900;
       font-style: normal;
     }
     @font-face {
       font-family: "PK24Body";
-      src: local("Anek Malayalam Bold"), local("Anek Malayalam"), url("file:///usr/share/fonts/truetype/pk24/AnekMalayalam-Bold.ttf") format("truetype");
-      font-weight: 700;
+      src: url("file:///app/app/templates/fonts/PrimeKeralaSans-Bold.ttf") format("truetype"),
+           local("Prime Kerala Sans Bold"),
+           local("Prime Kerala Sans");
+      font-weight: 700 900;
+      font-style: normal;
+    }
+    @font-face {
+      font-family: "PK24Regular";
+      src: url("file:///app/app/templates/fonts/PrimeKeralaSans-Regular.ttf") format("truetype"),
+           local("Prime Kerala Sans");
+      font-weight: 400 600;
       font-style: normal;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -21,7 +38,7 @@
       height: {{HEIGHT}}px;
       overflow: hidden;
       background: #140203;
-      font-family: "PK24Body", "Noto Sans Malayalam", "Lohit Malayalam", "Nirmala UI", sans-serif;
+      font-family: "PK24Body", "PK24Regular", "Noto Sans Malayalam", "Lohit Malayalam", sans-serif;
     }
     .canvas {
       position: relative;

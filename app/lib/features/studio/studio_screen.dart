@@ -24,6 +24,9 @@ class _StudioScreenState extends State<StudioScreen> {
   String _designMode = 'preset'; // 'preset' | 'claude_preset' | 'ai_fresh'
   final Map<String, int> _rewriteAttempts = {};
   final Map<String, int> _posterAttempts = {};
+  bool _publishToWebsite = true;
+  bool _publishToSocial = true;
+  bool _publishing = false;
 
   final _badgeCtrl = TextEditingController();
   final _headlineCtrl = TextEditingController();
@@ -555,56 +558,205 @@ class _StudioScreenState extends State<StudioScreen> {
     await _loadPosts();
   }
 
+  String _mapCategoryToCms(String badge) {
+    final b = badge.trim().toLowerCase();
+    if (b.contains('സിനിമ') || b.contains('ചലച്ചിത്ര') || b.contains('വിനോദ') || b.contains('ent')) {
+      return 'entertainment';
+    }
+    if (b.contains('സ്പോർട്സ്') || b.contains('കായിക') || b.contains('sport') || b.contains('ക്രിക്കറ്റ്') || b.contains('ഫുട്ബോൾ')) {
+      return 'sports';
+    }
+    if (b.contains('ബിസിനസ്') || b.contains('വ്യാപാര') || b.contains('സാമ്പത്തിക') || b.contains('bus')) {
+      return 'business';
+    }
+    if (b.contains('ടെക്') || b.contains('സാങ്കേതിക') || b.contains('ശാസ്ത്ര') || b.contains('tech')) {
+      return 'tech';
+    }
+    if (b.contains('ദേശീയ') || b.contains('ഇന്ത്യ') || b.contains('nation')) {
+      return 'national';
+    }
+    if (b.contains('ലോക') || b.contains('വിദേശ') || b.contains('അന്താരാഷ്ട്ര') || b.contains('world')) {
+      return 'world';
+    }
+    return 'kerala';
+  }
+
+  String _resolvePublicMediaUrl(String? raw) {
+    final u = (raw ?? '').trim();
+    if (u.isEmpty) return '';
+    if (u.startsWith('http://') || u.startsWith('https://')) return u;
+    final base = ApiClient.instance.baseUrl.replaceAll(RegExp(r'/+$'), '');
+    if (u.startsWith('/')) return '$base$u';
+    return '$base/$u';
+  }
+
   Future<void> _openPublishDialog() async {
     if (_selected == null) return;
+    if (!_publishToWebsite && !_publishToSocial) {
+      await showAppPopup(
+        context,
+        title: 'Select Destination',
+        message: 'Tick "Website" and/or "Social Media" before clicking Publish.',
+        isError: true,
+      );
+      return;
+    }
+
     final selectedPlatforms = {'instagram', 'facebook', 'x', 'threads'};
+    bool sendWeb = _publishToWebsite;
+    bool sendSocial = _publishToSocial;
+
     final confirmed = await showDialog<bool>(
       context: context,
+      barrierDismissible: false,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) => AlertDialog(
-          title: const Text('Publish to Platforms'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: ['instagram', 'facebook', 'x', 'threads']
-                .map(
-                  (p) => CheckboxListTile(
-                    value: selectedPlatforms.contains(p),
-                    title: Text(p.toUpperCase()),
-                    onChanged: (v) {
-                      setModalState(() {
-                        if (v == true) {
-                          selectedPlatforms.add(p);
-                        } else {
-                          selectedPlatforms.remove(p);
-                        }
-                      });
-                    },
+          backgroundColor: const Color(0xFF0F172A),
+          title: const Text('Confirm Publish Destinations'),
+          content: SizedBox(
+            width: 420,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                CheckboxListTile(
+                  value: sendWeb,
+                  activeColor: const Color(0xFFE11D48),
+                  title: const Text('Website (primekerala24x7.com)', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
+                  subtitle: Text(
+                    'Auto-posts headline, description, category (${_mapCategoryToCms(_badgeCtrl.text).toUpperCase()}) & image to CMS.',
+                    style: const TextStyle(fontSize: 11.5, color: Colors.white60),
                   ),
-                )
-                .toList(),
+                  onChanged: (v) => setModalState(() => sendWeb = v == true),
+                ),
+                const Divider(height: 14, color: Colors.white12),
+                CheckboxListTile(
+                  value: sendSocial,
+                  activeColor: const Color(0xFFE11D48),
+                  title: const Text('Social Media', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
+                  subtitle: const Text('Select platforms to queue poster + caption:', style: TextStyle(fontSize: 11.5, color: Colors.white60)),
+                  onChanged: (v) => setModalState(() => sendSocial = v == true),
+                ),
+                if (sendSocial)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 12),
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: ['instagram', 'facebook', 'x', 'threads'].map((p) {
+                        final on = selectedPlatforms.contains(p);
+                        return FilterChip(
+                          label: Text(p.toUpperCase(), style: const TextStyle(fontSize: 11)),
+                          selected: on,
+                          selectedColor: const Color(0xFFE11D48),
+                          onSelected: (v) => setModalState(() {
+                            if (v) {
+                              selectedPlatforms.add(p);
+                            } else {
+                              selectedPlatforms.remove(p);
+                            }
+                          }),
+                        );
+                      }).toList(),
+                    ),
+                  ),
+              ],
+            ),
           ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-            FilledButton(
-              onPressed: selectedPlatforms.isEmpty ? null : () => Navigator.pop(ctx, true),
-              child: const Text('Publish Now'),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(backgroundColor: const Color(0xFFE11D48)),
+              onPressed: (!sendWeb && (!sendSocial || selectedPlatforms.isEmpty))
+                  ? null
+                  : () => Navigator.pop(ctx, true),
+              icon: const Icon(Icons.send, size: 16),
+              label: const Text('Publish Now'),
             ),
           ],
         ),
       ),
     );
     if (confirmed != true) return;
-    await ApiClient.instance.postJson('/api/v1/posts/${_selected!['id']}/publish', {
-      'platforms': selectedPlatforms.toList(),
-    });
-    if (mounted) {
-      await showAppPopup(
-        context,
-        title: 'Publishing Queued',
-        message: 'Post queued for publishing to: ${selectedPlatforms.map((p) => p.toUpperCase()).join(', ')}.',
-      );
+
+    setState(() => _publishing = true);
+    final results = <String>[];
+    final errors = <String>[];
+    try {
+      // Save latest inline edits first so DB matches published content
+      await ApiClient.instance.patchJson('/api/v1/posts/${_selected!['id']}', {
+        'category_badge': _badgeCtrl.text.trim(),
+        'poster_headline': _headlineCtrl.text.trim(),
+        'poster_subheadline': _subCtrl.text.trim(),
+        'detailed_description': _detailedCtrl.text.trim(),
+        'social_caption': _captionCtrl.text.trim(),
+        'x_post_text': _xCtrl.text.trim(),
+      });
+
+      if (sendWeb) {
+        try {
+          final badge = _badgeCtrl.text.trim();
+          final cat = _mapCategoryToCms(badge);
+          final headlineMl = _headlineCtrl.text.trim();
+          final subMl = _subCtrl.text.trim();
+          final fullMl = _detailedCtrl.text.trim().isNotEmpty ? _detailedCtrl.text.trim() : _captionCtrl.text.trim();
+          final imgUrl = _resolvePublicMediaUrl(
+            _selected!['final_poster_url']?.toString() ??
+                _selected!['hero_layer_url']?.toString() ??
+                _selected!['bg_image_url']?.toString(),
+          );
+          final isBreaking = badge.toLowerCase().contains('breaking') || badge.contains('ബ്രേക്കിംഗ്');
+          await ApiClient.instance.postJson('/api/v1/cms/articles', {
+            'id': 'studio-${_selected!['id']}',
+            'titleEn': headlineMl,
+            'titleMl': headlineMl,
+            'summaryEn': subMl,
+            'summaryMl': subMl,
+            'contentEn': fullMl,
+            'contentMl': fullMl,
+            'category': cat,
+            'district': 'Kerala',
+            'author': 'PK24 Desk',
+            'imageUrl': imgUrl,
+            'isHero': false,
+            'isBreaking': isBreaking,
+            'isTrending': true,
+            'publishedAt': 'Just now',
+          });
+          results.add('Website CMS (primekerala24x7.com) • Category: ${cat.toUpperCase()}');
+        } catch (e) {
+          errors.add('Website CMS failed: $e');
+        }
+      }
+
+      if (sendSocial && selectedPlatforms.isNotEmpty) {
+        try {
+          await ApiClient.instance.postJson('/api/v1/posts/${_selected!['id']}/publish', {
+            'platforms': selectedPlatforms.toList(),
+          });
+          results.add('Social Media queued: ${selectedPlatforms.map((p) => p.toUpperCase()).join(', ')}');
+        } catch (e) {
+          errors.add('Social Media failed: $e');
+        }
+      }
+
+      if (mounted) {
+        await showAppPopup(
+          context,
+          title: errors.isEmpty ? 'Published Successfully' : 'Publish Completed with Warnings',
+          message: [
+            if (results.isNotEmpty) ...results.map((r) => '✓ $r'),
+            if (errors.isNotEmpty) ...errors.map((e) => '✗ $e'),
+          ].join('\n'),
+          isError: errors.isNotEmpty && results.isEmpty,
+          okLabel: 'OK',
+          cancelLabel: 'Close',
+        );
+      }
+      await _selectPost(_selected!);
+    } finally {
+      if (mounted) setState(() => _publishing = false);
     }
-    await _selectPost(_selected!);
   }
 
   @override
@@ -766,12 +918,67 @@ class _StudioScreenState extends State<StudioScreen> {
                                               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
                                             ),
                                           ),
+                                          // Destination checkboxes directly before Publish button
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                            decoration: BoxDecoration(
+                                              color: const Color(0xFF0B132B),
+                                              borderRadius: BorderRadius.circular(10),
+                                              border: Border.all(color: Colors.white12),
+                                            ),
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                InkWell(
+                                                  onTap: () => setState(() => _publishToWebsite = !_publishToWebsite),
+                                                  child: Row(
+                                                    mainAxisSize: MainAxisSize.min,
+                                                    children: [
+                                                      Checkbox(
+                                                        value: _publishToWebsite,
+                                                        activeColor: const Color(0xFFE11D48),
+                                                        visualDensity: VisualDensity.compact,
+                                                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                                        onChanged: (v) => setState(() => _publishToWebsite = v == true),
+                                                      ),
+                                                      const Text('Website', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                                                    ],
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 10),
+                                                InkWell(
+                                                  onTap: () => setState(() => _publishToSocial = !_publishToSocial),
+                                                  child: Row(
+                                                    mainAxisSize: MainAxisSize.min,
+                                                    children: [
+                                                      Checkbox(
+                                                        value: _publishToSocial,
+                                                        activeColor: const Color(0xFFE11D48),
+                                                        visualDensity: VisualDensity.compact,
+                                                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                                        onChanged: (v) => setState(() => _publishToSocial = v == true),
+                                                      ),
+                                                      const Text('Social Media', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                                                    ],
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
                                           FilledButton.icon(
-                                            onPressed: _selected!['final_poster_url'] != null
+                                            onPressed: (_selected!['final_poster_url'] != null &&
+                                                    !_publishing &&
+                                                    (_publishToWebsite || _publishToSocial))
                                                 ? _openPublishDialog
                                                 : null,
-                                            icon: const Icon(Icons.send, size: 16),
-                                            label: const Text('Publish'),
+                                            icon: _publishing
+                                                ? const SizedBox(
+                                                    width: 15,
+                                                    height: 15,
+                                                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                                  )
+                                                : const Icon(Icons.send, size: 16),
+                                            label: Text(_publishing ? 'Publishing...' : 'Publish'),
                                             style: FilledButton.styleFrom(
                                               backgroundColor: const Color(0xFFE11D48),
                                               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),

@@ -472,12 +472,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         const Text(
-                          'Social Media Accounts (Meta Graph API — Fetch & Publish)',
+                          'Connected Social Accounts (Publish Only — Your PK24 Accounts)',
                           style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          'Connect your Meta Business tokens to automatically fetch posts/images from Instagram & Facebook and publish to Instagram, Facebook & Threads.',
+                          'Publishing is strictly restricted to the accounts connected below. News is fetched ONLY from active Monitored Sources.',
                           style: TextStyle(fontSize: 12.5, color: Colors.white.withOpacity(0.65)),
                         ),
                         const SizedBox(height: 14),
@@ -538,7 +538,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text('Monitored Sources', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                    const Text('Monitored Sources (Fetch Only)', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                     FilledButton.icon(
                       onPressed: _addSourceDialog,
                       icon: const Icon(Icons.add),

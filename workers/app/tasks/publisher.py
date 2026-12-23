@@ -102,7 +102,13 @@ def publish_to_platform(self, publish_log_id: str, post_id: str, platform: str) 
         x_text = post.get("x_post_text") or caption[:275]
         image_url = post.get("final_poster_url") or ""
 
-        if settings.publish_dry_run or not account:
+        if not account:
+            raise ValueError(
+                f"No connected active {platform.upper()} account found. "
+                "Publishing is restricted to your connected accounts only — add it in Settings → Social Media Accounts."
+            )
+
+        if settings.publish_dry_run:
             remote_id = f"dryrun-{platform}-{uuid.uuid4().hex[:8]}"
             remote_url = f"https://dryrun.local/{platform}/{remote_id}"
         else:

@@ -602,10 +602,22 @@ class _StudioScreenState extends State<StudioScreen> {
       return;
     }
 
-    final selectedPlatforms = {'instagram', 'facebook', 'x', 'threads'};
-    bool sendWeb = _publishToWebsite;
-    bool sendSocial = _publishToSocial;
+    // Load connected accounts so Studio ONLY offers publishing to connected accounts
+    final connectedPlatforms = <String>{};
+    try {
+      final socialRes = await ApiClient.instance.getJson('/api/v1/settings/social-accounts');
+      for (final raw in (socialRes['items'] as List? ?? [])) {
+        if (raw is Map && raw['is_active'] == true) {
+          connectedPlatforms.add(raw['platform'].toString().toLowerCase());
+        }
+      }
+    } catch (_) {}
 
+    final selectedPlatforms = <String>{...connectedPlatforms.intersection({'instagram', 'facebook', 'x', 'threads'})};
+    bool sendWeb = _publishToWebsite;
+    bool sendSocial = _publishToSocial && connectedPlatforms.isNotEmpty;
+
+    if (!mounted) return;
     final confirmed = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
@@ -633,29 +645,40 @@ class _StudioScreenState extends State<StudioScreen> {
                 CheckboxListTile(
                   value: sendSocial,
                   activeColor: const Color(0xFFE11D48),
-                  title: const Text('Social Media', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
-                  subtitle: const Text('Select platforms to queue poster + caption:', style: TextStyle(fontSize: 11.5, color: Colors.white60)),
-                  onChanged: (v) => setModalState(() => sendSocial = v == true),
+                  title: const Text('Social Media (Connected Accounts Only)', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
+                  subtitle: Text(
+                    connectedPlatforms.isEmpty
+                        ? 'No social accounts connected yet. Connect Instagram, Facebook or Threads in Settings.'
+                        : 'Only your connected accounts can be published to:',
+                    style: const TextStyle(fontSize: 11.5, color: Colors.white60),
+                  ),
+                  onChanged: connectedPlatforms.isEmpty ? null : (v) => setModalState(() => sendSocial = v == true),
                 ),
-                if (sendSocial)
+                if (sendSocial && connectedPlatforms.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(left: 12),
                     child: Wrap(
                       spacing: 8,
                       runSpacing: 6,
                       children: ['instagram', 'facebook', 'x', 'threads'].map((p) {
+                        final isConnected = connectedPlatforms.contains(p);
                         final on = selectedPlatforms.contains(p);
                         return FilterChip(
-                          label: Text(p.toUpperCase(), style: const TextStyle(fontSize: 11)),
+                          label: Text(
+                            isConnected ? p.toUpperCase() : '${p.toUpperCase()} (Not Connected)',
+                            style: const TextStyle(fontSize: 11),
+                          ),
                           selected: on,
                           selectedColor: const Color(0xFFE11D48),
-                          onSelected: (v) => setModalState(() {
-                            if (v) {
-                              selectedPlatforms.add(p);
-                            } else {
-                              selectedPlatforms.remove(p);
-                            }
-                          }),
+                          onSelected: !isConnected
+                              ? null
+                              : (v) => setModalState(() {
+                                    if (v) {
+                                      selectedPlatforms.add(p);
+                                    } else {
+                                      selectedPlatforms.remove(p);
+                                    }
+                                  }),
                         );
                       }).toList(),
                     ),

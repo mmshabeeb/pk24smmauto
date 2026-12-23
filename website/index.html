@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="ml">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Prime Kerala 24x7 — Breaking Malayalam News, Business & Entertainment</title>
+  <meta name="description" content="Prime Kerala 24x7 — Latest Malayalam breaking news, Kerala district updates, business, technology, sports, and cinema." />
+  <link rel="icon" type="image/png" href="./assets/pk24_official_logo.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- Sticky Top Broadcast Header -->
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="#top" class="brand-link" aria-label="Prime Kerala 24x7 Home">
+        <img src="./assets/pk24_official_logo.png" alt="Prime Kerala 24x7" class="brand-logo" />
+      </a>
+
+      <nav class="main-nav" aria-label="Categories">
+        <button class="nav-pill active" data-category="all">എല്ലാം</button>
+        <button class="nav-pill" data-category="kerala">കേരളം</button>
+        <button class="nav-pill" data-category="national">ദേശീയം</button>
+        <button class="nav-pill" data-category="world">ലോകം</button>
+        <button class="nav-pill" data-category="business">ബിസിനസ്</button>
+        <button class="nav-pill" data-category="tech">ടെക്</button>
+        <button class="nav-pill" data-category="sports">സ്പോർട്സ്</button>
+        <button class="nav-pill" data-category="entertainment">സിനിമ</button>
+      </nav>
+
+      <div class="header-actions">
+        <div class="search-wrap">
+          <input id="searchInput" type="search" placeholder="വാർത്ത തിരയുക..." aria-label="Search news" />
+        </div>
+        <a href="https://studio.primekerala24x7.com" target="_blank" rel="noopener" class="studio-btn">
+          STUDIO / CMS
+        </a>
+      </div>
+    </div>
+
+    <!-- High-Contrast Live Breaking Ticker -->
+    <div class="ticker-bar" aria-live="polite">
+      <div class="container ticker-inner">
+        <span class="ticker-badge">
+          <span class="live-dot"></span>
+          പ്രധാന വാർത്തകൾ
+        </span>
+        <div class="ticker-viewport">
+          <div id="tickerTrack" class="ticker-track">
+            <span class="ticker-item">പ്രധാന വാർത്തകൾ ലഭ്യമാക്കുന്നു...</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main id="top" class="container page-main">
+    <!-- Hero Lead Section (Driven 100% by latest CMS / Studio article) -->
+    <section id="heroSection" class="hero-section hidden" aria-label="Lead Story"></section>
+
+    <!-- Live Market Rates Strip (Driven by /api/markets) -->
+    <section id="marketsStrip" class="markets-strip hidden" aria-label="Market Rates & Gold"></section>
+
+    <!-- Mobile Category Filter Bar -->
+    <div class="mobile-cats" aria-label="Mobile Categories">
+      <button class="nav-pill active" data-category="all">എല്ലാം</button>
+      <button class="nav-pill" data-category="kerala">കേരളം</button>
+      <button class="nav-pill" data-category="national">ദേശീയം</button>
+      <button class="nav-pill" data-category="world">ലോകം</button>
+      <button class="nav-pill" data-category="business">ബിസിനസ്</button>
+      <button class="nav-pill" data-category="tech">ടെക്</button>
+      <button class="nav-pill" data-category="sports">സ്പോർട്സ്</button>
+      <button class="nav-pill" data-category="entertainment">സിനിമ</button>
+    </div>
+
+    <!-- Main 4:5 Poster News Grid (100% responsive across mobile, tablet, desktop) -->
+    <section class="news-section">
+      <div class="section-head">
+        <div>
+          <span class="section-kicker">LIVE FROM CMS &amp; STUDIO</span>
+          <h2 id="gridTitle" class="section-title">ഏറ്റവും പുതിയ വാർത്തകൾ</h2>
+        </div>
+        <span id="articleCount" class="count-pill">0 വാർത്തകൾ</span>
+      </div>
+
+      <div id="articlesGrid" class="poster-grid">
+        <div class="loading-state">വാർത്തകൾ ലോഡ് ചെയ്യുന്നു...</div>
+      </div>
+    </section>
+
+    <!-- Video Shorts Section (Driven by /api/shorts) -->
+    <section id="shortsSection" class="shorts-section hidden">
+      <div class="section-head">
+        <div>
+          <span class="section-kicker">VIDEO REELS</span>
+          <h2 class="section-title">വീഡിയോ ഷോർട്സ്</h2>
+        </div>
+      </div>
+      <div id="shortsGrid" class="shorts-grid"></div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <img src="./assets/pk24_official_logo.png" alt="Prime Kerala 24x7" class="footer-logo" />
+        <p class="footer-tagline">News • Business • Entertainment — സത്യസന്ധമായ വാർത്തകൾ, തത്സമയം.</p>
+      </div>
+      <div class="footer-links">
+        <a href="https://studio.primekerala24x7.com" target="_blank" rel="noopener">Studio &amp; CMS Login</a>
+        <span class="footer-copy">© <span id="yearText">2026</span> Prime Kerala 24x7</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Full-Screen Article Reader Modal (Shows FULL uncropped 4:5 Poster + Full Report) -->
+  <div id="articleModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modalHeadline">
+    <div class="modal-backdrop" id="modalBackdrop"></div>
+    <div class="modal-dialog">
+      <button id="modalClose" class="modal-close" aria-label="Close article">✕</button>
+      <div id="modalBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Video Short Player Modal -->
+  <div id="videoModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Video player">
+    <div class="modal-backdrop" id="videoBackdrop"></div>
+    <div class="modal-dialog video-dialog">
+      <button id="videoClose" class="modal-close" aria-label="Close video">✕</button>
+      <div id="videoBody" class="video-body"></div>
+    </div>
+  </div>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>

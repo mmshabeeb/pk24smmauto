@@ -28675,7 +28675,7 @@ if(!k)if(!a2)a4.h(0,"italic")
 if(a2)j=b
 else{j=a4.h(0,"align")
 j=j==null?b:J.aK(j)}if(j==null)j="left"
-i=(a2?b:a4.h(0,a))==null?b5:J.d(a4.h(0,a),!0)
+i=(a2?b:a4.h(0,a))==null?!1:J.d(a4.h(0,a),!0)
 if(!J.d(a2?b:a4.h(0,a0),!0))h=(a2?b:a4.h(0,a0))==null&&b1
 else h=!0
 g=J.d(a2?b:a4.h(0,a1),!0)
@@ -96739,7 +96739,7 @@ l=l==null?o:J.aK(l)
 q=B.c.p(l==null?"":l,"cutout")
 l=q?360:0
 p=q?720:1080
-this.d=A.b([A.v7("hero","Hero Image / Cutout",l,650,1,a,!q,n,o,p,q),A.v7("logo","PRIME KERALA 24x7 Logo",52,40,1,a,!1,n,o,o,!0),A.v7("date","Date & Domain",790,52,1,a,!1,n,o,o,!0),A.v7("kicker","Category Kicker",60,205,1,a,!1,m,36,o,!0),A.v7("headline","Headline (Malayalam)",60,268,1,a,!1,n,r,940,!0),A.v7("attrib","Attribution Line",60,558,1,a,!1,m,34,o,!0),A.v7("subcard","Subheadline Box",60,628,1,a,!1,m,30,540,!0)],t.U4)},
+this.d=A.b([A.v7("hero","Hero Image / Cutout",l,650,1,a,!q,n,o,p,!1),A.v7("logo","PRIME KERALA 24x7 Logo",52,40,1,a,!1,n,o,o,!1),A.v7("date","Date & Domain",790,52,1,a,!1,n,o,o,!1),A.v7("kicker","Category Kicker",60,205,1,a,!1,m,36,o,!1),A.v7("headline","Headline (Malayalam)",60,268,1,a,!1,n,r,940,!1),A.v7("attrib","Attribution Line",60,558,1,a,!1,m,34,o,!1),A.v7("subcard","Subheadline Box",60,628,1,a,!1,m,30,540,!1)],t.U4)},
 gbk(){var s=this.d
 s===$&&A.a()
 return B.b.Cr(s,new A.atC(this),new A.atD(this))},

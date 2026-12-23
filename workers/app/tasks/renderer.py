@@ -294,13 +294,9 @@ def render_poster(self, post_id: str) -> dict:
         if custom_attrib:
             attrib_text = custom_attrib
 
-        # Smart Auto-Detect vs Manual Override:
-        # - Manual toggle in Layer Editor ALWAYS wins (remove_bg: true/false)
-        # - Otherwise, run rembg cutout ONLY on clear portrait photos (never on Starship/crime scenes!)
-        if "remove_bg" in hero_cfg:
-            want_remove_bg = bool(hero_cfg["remove_bg"])
-        else:
-            want_remove_bg = bool(face and face.get("is_portrait"))
+        # Remove BG (cutout) is OFF by default — enabled only when the user
+        # toggles "Remove BG (Cutout)" ON in the Interactive Poster Layer Editor.
+        want_remove_bg = bool(hero_cfg.get("remove_bg", False))
 
         clean_hero_url = None
         cutout_bytes = _cutout_person_local(img_bytes) if (img_bytes and want_remove_bg) else None

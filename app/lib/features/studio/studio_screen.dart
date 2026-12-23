@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../core/api_client.dart';
+import '../../core/app_popup.dart';
+import '../../core/download_helper.dart';
 import 'poster_editor_dialog.dart';
 
 class StudioScreen extends StatefulWidget {
@@ -51,7 +53,7 @@ class _StudioScreenState extends State<StudioScreen> {
         }
       });
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+      if (mounted) await showAppPopup(context, title: 'Error', message: '$e', isError: true);
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -375,6 +377,53 @@ class _StudioScreenState extends State<StudioScreen> {
     );
   }
 
+  Future<void> _downloadPosterDialog() async {
+    final url = _selected?['final_poster_url']?.toString();
+    if (url == null || url.isEmpty) return;
+
+    final format = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFF0F172A),
+        title: const Row(
+          children: [
+            Icon(Icons.download_outlined, color: Color(0xFFE11D48)),
+            SizedBox(width: 10),
+            Text('Download Poster', style: TextStyle(fontSize: 17)),
+          ],
+        ),
+        content: const Text('Choose file format to download this 4:5 poster:'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, null),
+            child: const Text('Cancel'),
+          ),
+          OutlinedButton.icon(
+            onPressed: () => Navigator.pop(ctx, 'jpg'),
+            icon: const Icon(Icons.image_outlined, size: 16),
+            label: const Text('JPG'),
+          ),
+          FilledButton.icon(
+            onPressed: () => Navigator.pop(ctx, 'png'),
+            icon: const Icon(Icons.high_quality_outlined, size: 16),
+            label: const Text('PNG'),
+            style: FilledButton.styleFrom(backgroundColor: const Color(0xFF16A34A)),
+          ),
+        ],
+      ),
+    );
+    if (format == null) return;
+
+    try {
+      final idShort = _selected!['id'].toString().split('-').first;
+      await downloadPoster(url, 'pk24-poster-$idShort', format: format);
+    } catch (e) {
+      if (mounted) {
+        await showAppPopup(context, title: 'Download Failed', message: '$e', isError: true);
+      }
+    }
+  }
+
   /// Step 2: Regenerate 1080x1350 branded PK24 poster using original news image or AI image + regenerated text
   Future<void> _step2RegeneratePoster() async {
     if (_selected == null) return;
@@ -441,7 +490,9 @@ class _StudioScreenState extends State<StudioScreen> {
       'social_caption': _captionCtrl.text.trim(),
       'x_post_text': _xCtrl.text.trim(),
     });
-    if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Draft saved')));
+    if (mounted) {
+      await showAppPopup(context, title: 'Draft Saved', message: 'All text changes have been saved to the database.');
+    }
     await _loadPosts();
   }
 
@@ -487,7 +538,13 @@ class _StudioScreenState extends State<StudioScreen> {
     await ApiClient.instance.postJson('/api/v1/posts/${_selected!['id']}/publish', {
       'platforms': selectedPlatforms.toList(),
     });
-    if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Publishing queued!')));
+    if (mounted) {
+      await showAppPopup(
+        context,
+        title: 'Publishing Queued',
+        message: 'Post queued for publishing to: ${selectedPlatforms.map((p) => p.toUpperCase()).join(', ')}.',
+      );
+    }
     await _selectPost(_selected!);
   }
 
@@ -712,13 +769,33 @@ class _StudioScreenState extends State<StudioScreen> {
                                               ),
                                             ),
                                             const SizedBox(height: 10),
-                                            OutlinedButton.icon(
-                                              onPressed: _selected != null ? _openLayerEditor : null,
-                                              icon: const Icon(Icons.edit_outlined, size: 18),
-                                              label: const Text('Edit Poster Layers (Drag & Resize)'),
-                                              style: OutlinedButton.styleFrom(
-                                                padding: const EdgeInsets.symmetric(vertical: 12),
-                                              ),
+                                            Row(
+                                              children: [
+                                                Expanded(
+                                                  child: OutlinedButton.icon(
+                                                    onPressed: _selected != null ? _openLayerEditor : null,
+                                                    icon: const Icon(Icons.edit_outlined, size: 16),
+                                                    label: const Text('Edit Layers', style: TextStyle(fontSize: 13)),
+                                                    style: OutlinedButton.styleFrom(
+                                                      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 10),
+                                                    ),
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 8),
+                                                Expanded(
+                                                  child: FilledButton.icon(
+                                                    onPressed: _selected?['final_poster_url'] != null
+                                                        ? _downloadPosterDialog
+                                                        : null,
+                                                    icon: const Icon(Icons.download_outlined, size: 16),
+                                                    label: const Text('Download', style: TextStyle(fontSize: 13)),
+                                                    style: FilledButton.styleFrom(
+                                                      backgroundColor: const Color(0xFF2563EB),
+                                                      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 10),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
                                             ),
                                             const SizedBox(height: 8),
                                             Text(

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../core/api_client.dart';
+import '../../core/app_popup.dart';
 
 class FeedScreen extends StatefulWidget {
   const FeedScreen({super.key, required this.onOpenStudio});
@@ -51,7 +52,7 @@ class _FeedScreenState extends State<FeedScreen> with SingleTickerProviderStateM
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+        await showAppPopup(context, title: 'Error', message: '$e', isError: true);
       }
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -104,17 +105,21 @@ class _FeedScreenState extends State<FeedScreen> with SingleTickerProviderStateM
   Future<void> _approve(String id) async {
     try {
       await ApiClient.instance.postJson('/api/v1/articles/$id/approve');
+      await _loadArticles();
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: const Text('Approved! Sent to AI Poster Studio.'),
-            action: SnackBarAction(label: 'Open Studio', onPressed: widget.onOpenStudio),
-          ),
+        await showAppPopup(
+          context,
+          title: 'Story Approved',
+          message: 'This story has been sent to the AI Poster Studio.\n\nClick "Open Studio" to review, rewrite, and generate your poster.',
+          okLabel: 'Open Studio',
+          cancelLabel: 'Cancel',
+          onOk: widget.onOpenStudio,
         );
       }
-      await _loadArticles();
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+      if (mounted) {
+        await showAppPopup(context, title: 'Approve Failed', message: '$e', isError: true);
+      }
     }
   }
 
@@ -123,7 +128,9 @@ class _FeedScreenState extends State<FeedScreen> with SingleTickerProviderStateM
       await ApiClient.instance.postJson('/api/v1/articles/$id/reject');
       await _loadArticles();
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+      if (mounted) {
+        await showAppPopup(context, title: 'Reject Failed', message: '$e', isError: true);
+      }
     }
   }
 

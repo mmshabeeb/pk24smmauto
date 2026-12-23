@@ -28,7 +28,7 @@ def _compute_headline_size(text: str, width: int) -> int:
     return 76
 
 
-def _build_layout_override_css(layout: dict | None) -> str:
+def _build_layout_override_css(layout: dict | None, canvas_width: int = 1080) -> str:
     """Translates interactive Flutter editor layout_json into exact CSS rules for all 7 layers."""
     if not isinstance(layout, dict) or not layout:
         return ""
@@ -52,23 +52,37 @@ def _build_layout_override_css(layout: dict | None) -> str:
         else:
             x = cfg.get("x")
             y = cfg.get("y")
-            scale = cfg.get("scale", 1.0)
+            scale = max(0.25, float(cfg.get("scale", 1.0) or 1.0))
             opacity = cfg.get("opacity", 1.0)
             fs = cfg.get("font_size")
             mw = cfg.get("max_width")
             if x is not None and y is not None:
+                fx = float(x)
+                fy = float(y)
                 decls.append(
-                    f"position: fixed !important; left: {float(x):.1f}px !important; top: {float(y):.1f}px !important; "
+                    f"position: fixed !important; left: {fx:.1f}px !important; top: {fy:.1f}px !important; "
                     "right: auto !important; bottom: auto !important; margin: 0 !important;"
                 )
+            else:
+                fx = 0.0
             if scale is not None:
-                decls.append(f"transform: scale({float(scale):.3f}) !important; transform-origin: top left !important;")
+                decls.append(f"transform: scale({scale:.3f}) !important; transform-origin: top left !important;")
             if opacity is not None:
                 decls.append(f"opacity: {max(0.05, min(1.0, float(opacity))):.3f} !important;")
             if fs is not None and key in ("kicker", "headline", "attrib", "subcard"):
                 decls.append(f"font-size: {float(fs):.1f}px !important;")
             if mw is not None and key in ("headline", "subcard"):
-                decls.append(f"width: {float(mw):.1f}px !important; max-width: {float(mw):.1f}px !important;")
+                # Prevent scaled text boxes from ever overflowing & clipping off the right canvas edge!
+                avail = max(240.0, (canvas_width - max(0.0, fx) - 32.0) / scale)
+                clamped_w = min(float(mw), avail)
+                decls.append(
+                    f"width: {clamped_w:.1f}px !important; max-width: {clamped_w:.1f}px !important; "
+                    "white-space: normal !important; overflow-wrap: break-word !important;"
+                )
+            if key == "attrib":
+                # Also keep attribution inside right canvas margin when dragged right
+                avail_attr = max(180.0, (canvas_width - max(0.0, fx) - 28.0) / scale)
+                decls.append(f"max-width: {avail_attr:.1f}px !important; white-space: nowrap !important;")
             if key == "hero":
                 if mw is not None:
                     decls.append(
@@ -302,7 +316,7 @@ def render_poster(self, post_id: str) -> dict:
             photo_fade_tag = ""
             engine_label = "pk24-text-only"
 
-        override_css = _build_layout_override_css(post.get("layout_json"))
+        override_css = _build_layout_override_css(post.get("layout_json"), width)
         raw_html = TEMPLATE_PATH.read_text(encoding="utf-8")
         rendered_html = (
             raw_html.replace("{{WIDTH}}", str(width))

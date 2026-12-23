@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../../core/api_client.dart';
+import '../../core/app_popup.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -62,7 +63,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         }
       });
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+      if (mounted) await showAppPopup(context, title: 'Load Error', message: '$e', isError: true);
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -115,12 +116,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _openrouterKeyCtrl.clear();
       await _loadAll();
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('AI models, API keys & template settings saved!')),
+        await showAppPopup(
+          context,
+          title: 'Settings Saved',
+          message: 'AI models, API keys, and template settings have been saved.',
         );
       }
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Save failed: $e')));
+      if (mounted) await showAppPopup(context, title: 'Save Failed', message: '$e', isError: true);
     }
   }
 

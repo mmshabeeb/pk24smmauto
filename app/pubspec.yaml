@@ -19,3 +19,16 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  fonts:
+    - family: PK24Headline
+      fonts:
+        - asset: assets/fonts/PrimeKeralaSans-Headline.ttf
+    - family: PK24HeadlineWide
+      fonts:
+        - asset: assets/fonts/PrimeKeralaSans-HeadlineWide.ttf
+    - family: PK24Body
+      fonts:
+        - asset: assets/fonts/PrimeKeralaSans-Bold.ttf
+    - family: PK24Regular
+      fonts:
+        - asset: assets/fonts/PrimeKeralaSans-Regular.ttf

@@ -351,8 +351,15 @@ class _StudioScreenState extends State<StudioScreen> {
         headline: _headlineCtrl.text.trim(),
         subheadline: _subCtrl.text.trim(),
         heroImageUrl: post['hero_layer_url']?.toString() ?? post['bg_image_url']?.toString(),
-        onSaveAndRender: (layoutJson) async {
+        onSaveAndRender: (layoutJson, textOverrides) async {
           final postId = post['id'].toString();
+          final badge = (textOverrides['category_badge'] ?? '').trim();
+          final headline = (textOverrides['poster_headline'] ?? '').trim();
+          final sub = (textOverrides['poster_subheadline'] ?? '').trim();
+          if (badge.isNotEmpty) _badgeCtrl.text = badge;
+          if (headline.isNotEmpty) _headlineCtrl.text = headline;
+          _subCtrl.text = sub;
+
           await ApiClient.instance.patchJson('/api/v1/posts/$postId', {
             'layout_json': layoutJson,
             'category_badge': _badgeCtrl.text.trim(),

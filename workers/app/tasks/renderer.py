@@ -71,6 +71,17 @@ def _build_layout_override_css(layout: dict | None, canvas_width: int = 1080) ->
                 decls.append(f"opacity: {max(0.05, min(1.0, float(opacity))):.3f} !important;")
             if fs is not None and key in ("kicker", "headline", "attrib", "subcard"):
                 decls.append(f"font-size: {float(fs):.1f}px !important;")
+            if key in ("kicker", "headline", "attrib", "subcard"):
+                ff = cfg.get("font_family")
+                if ff in ("PK24Headline", "PK24HeadlineWide", "PK24Body", "PK24Regular"):
+                    decls.append(f'font-family: "{ff}", "Noto Sans Malayalam", sans-serif !important;')
+                if "bold" in cfg:
+                    decls.append(f"font-weight: {'800' if cfg['bold'] else '400'} !important;")
+                if "italic" in cfg:
+                    decls.append(f"font-style: {'italic' if cfg['italic'] else 'normal'} !important;")
+                align = cfg.get("align")
+                if align in ("left", "center", "right", "justify"):
+                    decls.append(f"text-align: {align} !important;")
             if mw is not None and key in ("headline", "subcard"):
                 # Prevent scaled text boxes from ever overflowing & clipping off the right canvas edge!
                 avail = max(240.0, (canvas_width - max(0.0, fx) - 32.0) / scale)
@@ -80,7 +91,6 @@ def _build_layout_override_css(layout: dict | None, canvas_width: int = 1080) ->
                     "white-space: normal !important; overflow-wrap: break-word !important;"
                 )
             if key == "attrib":
-                # Also keep attribution inside right canvas margin when dragged right
                 avail_attr = max(180.0, (canvas_width - max(0.0, fx) - 28.0) / scale)
                 decls.append(f"max-width: {avail_attr:.1f}px !important; white-space: nowrap !important;")
             if key == "hero":
@@ -89,6 +99,12 @@ def _build_layout_override_css(layout: dict | None, canvas_width: int = 1080) ->
                         f"width: {float(mw):.1f}px !important; max-width: none !important; "
                         "height: auto !important; max-height: none !important; object-fit: contain !important; object-position: top left !important;"
                     )
+                ct = max(0.0, min(45.0, float(cfg.get("crop_top", 0) or 0)))
+                cr = max(0.0, min(45.0, float(cfg.get("crop_right", 0) or 0)))
+                cb = max(0.0, min(45.0, float(cfg.get("crop_bottom", 0) or 0)))
+                cl = max(0.0, min(45.0, float(cfg.get("crop_left", 0) or 0)))
+                if ct > 0 or cr > 0 or cb > 0 or cl > 0:
+                    decls.append(f"clip-path: inset({ct:.1f}% {cr:.1f}% {cb:.1f}% {cl:.1f}%) !important;")
                 b_top = bool(cfg.get("blend_top", False))
                 b_bot = bool(cfg.get("blend_bottom", False))
                 if b_top or b_bot:
@@ -272,6 +288,10 @@ def render_poster(self, post_id: str) -> dict:
 
         layout_dict = post.get("layout_json") if isinstance(post.get("layout_json"), dict) else {}
         hero_cfg = layout_dict.get("hero") if isinstance(layout_dict.get("hero"), dict) else {}
+        attrib_cfg = layout_dict.get("attrib") if isinstance(layout_dict.get("attrib"), dict) else {}
+        custom_attrib = str(attrib_cfg.get("text") or "").strip()
+        if custom_attrib:
+            attrib_text = custom_attrib
 
         # Smart Auto-Detect vs Manual Override:
         # - Manual toggle in Layer Editor ALWAYS wins (remove_bg: true/false)

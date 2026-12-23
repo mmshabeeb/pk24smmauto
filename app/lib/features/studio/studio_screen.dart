@@ -388,42 +388,93 @@ class _StudioScreenState extends State<StudioScreen> {
     final url = _selected?['final_poster_url']?.toString();
     if (url == null || url.isEmpty) return;
 
-    final format = await showDialog<String>(
+    const presets = [
+      {'label': '1080 × 1350 px (4:5) — Instagram Portrait', 'w': 1080, 'h': 1350},
+      {'label': '1080 × 1080 px (1:1) — Square Post', 'w': 1080, 'h': 1080},
+      {'label': '1200 × 630 px — Facebook / Link Preview', 'w': 1200, 'h': 630},
+      {'label': '1600 × 900 px — HD Wide / X Banner', 'w': 1600, 'h': 900},
+      {'label': '1280 × 720 px (16:9) — YouTube / Video', 'w': 1280, 'h': 720},
+    ];
+
+    int selectedIdx = 0;
+    final result = await showDialog<Map<String, dynamic>>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF0F172A),
-        title: const Row(
-          children: [
-            Icon(Icons.download_outlined, color: Color(0xFFE11D48)),
-            SizedBox(width: 10),
-            Text('Download Poster', style: TextStyle(fontSize: 17)),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModal) => AlertDialog(
+          backgroundColor: const Color(0xFF0F172A),
+          title: const Row(
+            children: [
+              Icon(Icons.download_outlined, color: Color(0xFFE11D48)),
+              SizedBox(width: 10),
+              Text('Download Poster', style: TextStyle(fontSize: 17)),
+            ],
+          ),
+          content: SizedBox(
+            width: 390,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text('Select size & aspect ratio:', style: TextStyle(fontSize: 13, color: Colors.white70)),
+                const SizedBox(height: 10),
+                ...List.generate(presets.length, (i) {
+                  final p = presets[i];
+                  return RadioListTile<int>(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    value: i,
+                    groupValue: selectedIdx,
+                    title: Text(p['label'] as String, style: const TextStyle(fontSize: 13.5)),
+                    onChanged: (v) => setModal(() => selectedIdx = v ?? 0),
+                  );
+                }),
+                const SizedBox(height: 6),
+                Text(
+                  'Choose format below to download immediately:',
+                  style: TextStyle(fontSize: 12, color: Colors.white.withOpacity(0.6)),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, null),
+              child: const Text('Cancel'),
+            ),
+            OutlinedButton.icon(
+              onPressed: () => Navigator.pop(ctx, {
+                'format': 'jpg',
+                'w': presets[selectedIdx]['w'],
+                'h': presets[selectedIdx]['h'],
+              }),
+              icon: const Icon(Icons.image_outlined, size: 16),
+              label: const Text('JPG'),
+            ),
+            FilledButton.icon(
+              onPressed: () => Navigator.pop(ctx, {
+                'format': 'png',
+                'w': presets[selectedIdx]['w'],
+                'h': presets[selectedIdx]['h'],
+              }),
+              icon: const Icon(Icons.high_quality_outlined, size: 16),
+              label: const Text('PNG'),
+              style: FilledButton.styleFrom(backgroundColor: const Color(0xFF16A34A)),
+            ),
           ],
         ),
-        content: const Text('Choose file format to download this 4:5 poster:'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, null),
-            child: const Text('Cancel'),
-          ),
-          OutlinedButton.icon(
-            onPressed: () => Navigator.pop(ctx, 'jpg'),
-            icon: const Icon(Icons.image_outlined, size: 16),
-            label: const Text('JPG'),
-          ),
-          FilledButton.icon(
-            onPressed: () => Navigator.pop(ctx, 'png'),
-            icon: const Icon(Icons.high_quality_outlined, size: 16),
-            label: const Text('PNG'),
-            style: FilledButton.styleFrom(backgroundColor: const Color(0xFF16A34A)),
-          ),
-        ],
       ),
     );
-    if (format == null) return;
+    if (result == null) return;
 
     try {
       final idShort = _selected!['id'].toString().split('-').first;
-      await downloadPoster(url, 'pk24-poster-$idShort', format: format);
+      await downloadPoster(
+        url,
+        'pk24-poster-$idShort',
+        format: result['format'] as String,
+        targetWidth: result['w'] as int,
+        targetHeight: result['h'] as int,
+      );
     } catch (e) {
       if (mounted) {
         await showAppPopup(context, title: 'Download Failed', message: '$e', isError: true);

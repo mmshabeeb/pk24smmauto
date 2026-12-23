@@ -3,35 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <style>
-    @font-face {
-      font-family: "PK24Headline";
-      src: url("file:///app/app/templates/fonts/PrimeKeralaSans-Headline.ttf") format("truetype"),
-           local("Prime Kerala Sans Headline"),
-           local("Prime Kerala Sans");
-      font-weight: 400 900;
-      font-style: normal;
-    }
-    @font-face {
-      font-family: "PK24HeadlineWide";
-      src: url("file:///app/app/templates/fonts/PrimeKeralaSans-HeadlineWide.ttf") format("truetype");
-      font-weight: 400 900;
-      font-style: normal;
-    }
-    @font-face {
-      font-family: "PK24Body";
-      src: url("file:///app/app/templates/fonts/PrimeKeralaSans-Bold.ttf") format("truetype"),
-           local("Prime Kerala Sans Bold"),
-           local("Prime Kerala Sans");
-      font-weight: 700 900;
-      font-style: normal;
-    }
-    @font-face {
-      font-family: "PK24Regular";
-      src: url("file:///app/app/templates/fonts/PrimeKeralaSans-Regular.ttf") format("truetype"),
-           local("Prime Kerala Sans");
-      font-weight: 400 600;
-      font-style: normal;
-    }
+    {{EMBEDDED_FONTS_CSS}}
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
       width: {{WIDTH}}px;
@@ -225,7 +197,7 @@
       color: #FFFFFF;
       font-size: {{HEADLINE_SIZE}}px;
       font-weight: 800;
-      line-height: 1.15;
+      line-height: 1.2;
       margin-bottom: 28px;
       text-shadow: 0 6px 22px rgba(0, 0, 0, 0.55);
       word-break: break-word;
@@ -257,11 +229,11 @@
       max-width: 540px;
       background: rgba(8, 2, 3, 0.62);
       border-left: 6px solid #E5252A;
-      padding: 20px 26px;
+      padding: 18px 22px;
       color: #F8FAFC;
       font-size: 30px;
       font-weight: 700;
-      line-height: 1.42;
+      line-height: 1.4;
       box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
     }
     .sub-card .hl-red {

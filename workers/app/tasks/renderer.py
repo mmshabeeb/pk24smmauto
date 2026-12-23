@@ -13,9 +13,35 @@ from app.db import get_conn
 from app.storage import upload_bytes
 
 TEMPLATE_PATH = Path(__file__).resolve().parent.parent / "templates" / "poster_base.html"
+FONTS_DIR = Path(__file__).resolve().parent.parent / "templates" / "fonts"
 LOGO_PATH = Path(__file__).resolve().parent.parent / "templates" / "assets" / "pk24_official_logo.png"
 ENABLE_LOCAL_CUTOUT = os.getenv("ENABLE_LOCAL_CUTOUT", "true").lower() == "true"
 IST = timezone(timedelta(hours=5, minutes=30))
+
+
+def _build_embedded_fonts_css() -> str:
+    """Base64-embeds Prime Kerala Sans TTFs so Playwright never falls back to system fonts under about:blank."""
+    specs = [
+        ("PK24Headline", "PrimeKeralaSans-Headline.ttf", "100 900"),
+        ("PK24HeadlineWide", "PrimeKeralaSans-HeadlineWide.ttf", "100 900"),
+        ("PK24Body", "PrimeKeralaSans-Bold.ttf", "100 900"),
+        ("PK24Regular", "PrimeKeralaSans-Regular.ttf", "100 900"),
+    ]
+    blocks: list[str] = []
+    for family, filename, weight in specs:
+        fpath = FONTS_DIR / filename
+        if not fpath.exists():
+            continue
+        b64 = base64.b64encode(fpath.read_bytes()).decode("ascii")
+        blocks.append(
+            f'@font-face {{ font-family: "{family}"; '
+            f'src: url("data:font/ttf;base64,{b64}") format("truetype"); '
+            f'font-weight: {weight}; font-style: normal; font-display: block; }}'
+        )
+    return "\n".join(blocks)
+
+
+EMBEDDED_FONTS_CSS = _build_embedded_fonts_css()
 
 
 def _compute_headline_size(text: str, width: int) -> int:
@@ -43,11 +69,20 @@ def _build_layout_override_css(layout: dict | None, canvas_width: int = 1080) ->
         "subcard": ".sub-card",
         "hero": ".hero-cutout, .hero-photo",
     }
+    z_index_map = {
+        "hero": 4,
+        "logo": 20,
+        "date": 20,
+        "kicker": 15,
+        "headline": 16,
+        "attrib": 17,
+        "subcard": 18,
+    }
     for key, sel in selector_map.items():
         cfg = layout.get(key)
         if not isinstance(cfg, dict):
             continue
-        decls: list[str] = []
+        decls: list[str] = [f"z-index: {z_index_map.get(key, 10)} !important;"]
         if cfg.get("visible") is False:
             decls.append("display: none !important;")
         else:
@@ -343,6 +378,7 @@ def render_poster(self, post_id: str) -> dict:
         rendered_html = (
             raw_html.replace("{{WIDTH}}", str(width))
             .replace("{{HEIGHT}}", str(height))
+            .replace("{{EMBEDDED_FONTS_CSS}}", EMBEDDED_FONTS_CSS)
             .replace("{{LOGO_DATA_URI}}", logo_data_uri)
             .replace("{{HERO_CSS}}", f"{hero_css}\n{override_css}")
             .replace("{{HERO_IMG_TAG}}", hero_img_tag)

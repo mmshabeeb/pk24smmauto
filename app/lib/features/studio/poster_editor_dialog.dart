@@ -1,6 +1,7 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
-/// Represents a single draggable, resizable, styleable layer on the 1080x1350 PK24 poster canvas.
+/// Represents a single draggable, resizable, rotatable, styleable layer on the 1080x1350 PK24 poster canvas.
 class PosterLayer {
   PosterLayer({
     required this.id,
@@ -8,6 +9,7 @@ class PosterLayer {
     required this.x,
     required this.y,
     required this.scale,
+    this.rotation = 0.0,
     this.visible = true,
     this.fontSize,
     this.maxWidth,
@@ -30,10 +32,11 @@ class PosterLayer {
   double x; // logical px on 1080x1350 canvas
   double y; // logical px on 1080x1350 canvas
   double scale; // 0.35 .. 2.2
+  double rotation; // degrees -180 .. 180
   bool visible;
   double? fontSize;
   double? maxWidth;
-  double opacity; // 0.1 .. 1.0
+  double opacity; // 0.05 .. 1.0
   String fontFamily; // PK24Headline | PK24HeadlineWide | PK24Body | PK24Regular
   bool bold;
   bool italic;
@@ -47,11 +50,14 @@ class PosterLayer {
   double cropRight; // 0 .. 45 %
 
   bool get isTextLayer => id == 'kicker' || id == 'headline' || id == 'attrib' || id == 'subcard';
+  bool get isBgElement =>
+      id == 'glow' || id == 'beam' || id == 'beam2' || id == 'slice3' || id == 'dots' || id == 'dots2' || id == 'frame';
 
   Map<String, dynamic> toJson() => {
         'x': x.round(),
         'y': y.round(),
         'scale': double.parse(scale.toStringAsFixed(3)),
+        'rotation': double.parse(rotation.toStringAsFixed(1)),
         'visible': visible,
         'opacity': double.parse(opacity.toStringAsFixed(2)),
         if (fontSize != null) 'font_size': fontSize!.round(),
@@ -76,6 +82,8 @@ class PosterLayer {
     double dy,
     double dScale,
     Map<String, dynamic>? saved, {
+    double dRotation = 0.0,
+    bool dVisible = true,
     double? dFontSize,
     double? dMaxWidth,
     String dFontFamily = 'PK24Headline',
@@ -93,7 +101,8 @@ class PosterLayer {
       x: (s?['x'] as num?)?.toDouble() ?? dx,
       y: (s?['y'] as num?)?.toDouble() ?? dy,
       scale: (s?['scale'] as num?)?.toDouble() ?? dScale,
-      visible: s?['visible'] == null ? true : s!['visible'] == true,
+      rotation: (s?['rotation'] as num?)?.toDouble() ?? dRotation,
+      visible: s?['visible'] == null ? dVisible : s!['visible'] == true,
       fontSize: (s?['font_size'] as num?)?.toDouble() ?? dFontSize,
       maxWidth: (s?['max_width'] as num?)?.toDouble() ?? dMaxWidth,
       opacity: (s?['opacity'] as num?)?.toDouble() ?? 1.0,
@@ -110,6 +119,53 @@ class PosterLayer {
       cropRight: (s?['crop_right'] as num?)?.toDouble() ?? 0,
     );
   }
+}
+
+/// Custom painter rendering halftone dot clusters & fading dot strips matching Playwright CSS.
+class _HalftoneDotsPainter extends CustomPainter {
+  const _HalftoneDotsPainter({
+    required this.dotColor,
+    required this.spacing,
+    required this.radius,
+    required this.radialMask,
+  });
+
+  final Color dotColor;
+  final double spacing;
+  final double radius;
+  final bool radialMask;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..style = PaintingStyle.fill;
+    final cx = size.width * 0.6;
+    final cy = size.height * 0.5;
+    final maxR = math.max(size.width, size.height) * 0.48;
+
+    for (double y = spacing / 2; y < size.height; y += spacing) {
+      for (double x = spacing / 2; x < size.width; x += spacing) {
+        double alpha = 1.0;
+        if (radialMask) {
+          final dx = (x - cx) / maxR;
+          final dy = (y - cy) / (maxR * 0.85);
+          final d = math.sqrt(dx * dx + dy * dy);
+          alpha = (1.0 - d).clamp(0.0, 1.0);
+        } else {
+          alpha = (1.0 - (x / size.width)).clamp(0.0, 1.0);
+        }
+        if (alpha <= 0.03) continue;
+        paint.color = dotColor.withOpacity(dotColor.opacity * alpha);
+        canvas.drawCircle(Offset(x, y), radius, paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _HalftoneDotsPainter oldDelegate) =>
+      oldDelegate.dotColor != dotColor ||
+      oldDelegate.spacing != spacing ||
+      oldDelegate.radius != radius ||
+      oldDelegate.radialMask != radialMask;
 }
 
 /// Custom clipper matching CSS `clip-path: inset(top% right% bottom% left%)`.
@@ -207,6 +263,15 @@ class _PosterEditorDialogState extends State<PosterEditorDialog> {
     final defaultHeadlineSize = len > 78 ? 52.0 : (len > 56 ? 60.0 : (len > 40 ? 68.0 : 76.0));
     final isCutout = (widget.post['image_prompt']?.toString() ?? '').contains('cutout');
     _layers = [
+      // Background graphic elements (bottom z-order)
+      PosterLayer.fromDefaults('glow', 'Radial Crimson Glow', -140, -100, 1.0, saved),
+      PosterLayer.fromDefaults('beam', 'Main Diagonal Slice', 515, -80, 1.0, saved, dRotation: 28),
+      PosterLayer.fromDefaults('beam2', 'Lower-Right Slice', 970, 520, 1.0, saved, dRotation: -32),
+      PosterLayer.fromDefaults('slice3', 'Top Accent Razor', 860, -60, 1.0, saved, dRotation: 28, dVisible: false),
+      PosterLayer.fromDefaults('dots', 'Halftone Dot Cluster', 690, 520, 1.0, saved),
+      PosterLayer.fromDefaults('dots2', 'Micro Dot Strip', 48, 158, 1.0, saved, dVisible: false),
+      PosterLayer.fromDefaults('frame', 'Border Frame Accent', 36, 30, 1.0, saved, dVisible: false),
+      // Content layers
       PosterLayer.fromDefaults(
         'hero',
         'Hero Image / Cutout',
@@ -288,6 +353,129 @@ class _PosterEditorDialogState extends State<PosterEditorDialog> {
     );
 
     switch (layer.id) {
+      case 'glow':
+        return Opacity(
+          opacity: layer.opacity.clamp(0.05, 1.0),
+          child: Container(
+            width: 780,
+            height: 780,
+            decoration: const BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: RadialGradient(
+                colors: [
+                  Color(0x94A5101A),
+                  Color(0x406E0A12),
+                  Color(0x00000000),
+                ],
+                stops: [0.0, 0.42, 0.72],
+              ),
+            ),
+          ),
+        );
+      case 'beam':
+        return Opacity(
+          opacity: layer.opacity.clamp(0.05, 1.0),
+          child: Container(
+            width: 92,
+            height: 1180,
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Color(0x00DC141C),
+                  Color(0x85DC141C),
+                  Color(0x6BBE121A),
+                  Color(0x00780A10),
+                ],
+                stops: [0.0, 0.22, 0.55, 1.0],
+              ),
+            ),
+          ),
+        );
+      case 'beam2':
+        return Opacity(
+          opacity: layer.opacity.clamp(0.05, 1.0),
+          child: Container(
+            width: 56,
+            height: 680,
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Color(0x00DC141C),
+                  Color(0x6BDC141C),
+                  Color(0x146E0C10),
+                ],
+                stops: [0.0, 0.45, 1.0],
+              ),
+            ),
+          ),
+        );
+      case 'slice3':
+        return Opacity(
+          opacity: layer.opacity.clamp(0.05, 1.0),
+          child: Container(
+            width: 24,
+            height: 540,
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Color(0xD9F04848),
+                  Color(0x59DC141C),
+                  Color(0x00DC141C),
+                ],
+                stops: [0.0, 0.65, 1.0],
+              ),
+            ),
+          ),
+        );
+      case 'dots':
+        return Opacity(
+          opacity: layer.opacity.clamp(0.05, 1.0),
+          child: const SizedBox(
+            width: 360,
+            height: 300,
+            child: CustomPaint(
+              painter: _HalftoneDotsPainter(
+                dotColor: Color(0x8CEB262E),
+                spacing: 18,
+                radius: 3.0,
+                radialMask: true,
+              ),
+            ),
+          ),
+        );
+      case 'dots2':
+        return Opacity(
+          opacity: layer.opacity.clamp(0.05, 1.0),
+          child: const SizedBox(
+            width: 440,
+            height: 56,
+            child: CustomPaint(
+              painter: _HalftoneDotsPainter(
+                dotColor: Color(0x47FFFFFF),
+                spacing: 16,
+                radius: 2.2,
+                radialMask: false,
+              ),
+            ),
+          ),
+        );
+      case 'frame':
+        return Opacity(
+          opacity: layer.opacity.clamp(0.05, 1.0),
+          child: Container(
+            width: 1008,
+            height: 1290,
+            decoration: BoxDecoration(
+              border: Border.all(color: const Color(0x6BEB262E), width: 2),
+            ),
+          ),
+        );
       case 'logo':
         return Opacity(
           opacity: layer.opacity.clamp(0.1, 1.0),
@@ -481,6 +669,17 @@ class _PosterEditorDialogState extends State<PosterEditorDialog> {
 
   IconData _layerIcon(String id) {
     switch (id) {
+      case 'glow':
+        return Icons.blur_on;
+      case 'beam':
+      case 'beam2':
+      case 'slice3':
+        return Icons.polyline;
+      case 'dots':
+      case 'dots2':
+        return Icons.grain;
+      case 'frame':
+        return Icons.crop_free;
       case 'hero':
         return Icons.image_outlined;
       case 'logo':
@@ -498,6 +697,75 @@ class _PosterEditorDialogState extends State<PosterEditorDialog> {
       default:
         return Icons.layers_outlined;
     }
+  }
+
+  Widget _layerRowTile(PosterLayer l) {
+    final isSel = l.id == _selectedId;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 5),
+      child: Material(
+        color: isSel ? const Color(0xFF1A2742) : const Color(0xFF111B33),
+        borderRadius: BorderRadius.circular(8),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => setState(() => _selectedId = l.id),
+          child: Container(
+            decoration: BoxDecoration(
+              border: Border(
+                left: BorderSide(
+                  color: isSel ? const Color(0xFFE11D48) : Colors.transparent,
+                  width: 3,
+                ),
+              ),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+            child: Row(
+              children: [
+                Icon(
+                  _layerIcon(l.id),
+                  size: 15,
+                  color: isSel ? const Color(0xFFFDA4AF) : Colors.white54,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        l.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: isSel ? FontWeight.w700 : FontWeight.w500,
+                          color: l.visible ? Colors.white : Colors.white38,
+                        ),
+                      ),
+                      const SizedBox(height: 1),
+                      Text(
+                        'x:${l.x.round()} y:${l.y.round()} ${l.rotation.round()}°',
+                        style: const TextStyle(fontSize: 9.5, color: Colors.white38),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  constraints: const BoxConstraints.tightFor(width: 26, height: 26),
+                  padding: EdgeInsets.zero,
+                  tooltip: l.visible ? 'Hide layer' : 'Show layer',
+                  icon: Icon(
+                    l.visible ? Icons.visibility : Icons.visibility_off,
+                    size: 15,
+                    color: l.visible ? Colors.white70 : Colors.white30,
+                  ),
+                  onPressed: () => setState(() => l.visible = !l.visible),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _sectionCard({required String title, Widget? trailing, required List<Widget> children}) {
@@ -754,74 +1022,33 @@ class _PosterEditorDialogState extends State<PosterEditorDialog> {
                           Expanded(
                             child: ListView(
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                              children: _layers.reversed.map((l) {
-                                final isSel = l.id == _selectedId;
-                                return Padding(
-                                  padding: const EdgeInsets.only(bottom: 6),
-                                  child: Material(
-                                    color: isSel ? const Color(0xFF1A2742) : const Color(0xFF111B33),
-                                    borderRadius: BorderRadius.circular(8),
-                                    clipBehavior: Clip.antiAlias,
-                                    child: InkWell(
-                                      onTap: () => setState(() => _selectedId = l.id),
-                                      child: Container(
+                              children: [
+                                ..._layers.where((l) => !l.isBgElement).toList().reversed.map(_layerRowTile),
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(4, 12, 4, 6),
+                                  child: Row(
+                                    children: [
+                                      const Text(
+                                        'BACKGROUND ELEMENTS',
+                                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 0.7, color: Colors.white54),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                                         decoration: BoxDecoration(
-                                          border: Border(
-                                            left: BorderSide(
-                                              color: isSel ? const Color(0xFFE11D48) : Colors.transparent,
-                                              width: 3,
-                                            ),
-                                          ),
+                                          color: Colors.white10,
+                                          borderRadius: BorderRadius.circular(999),
                                         ),
-                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-                                        child: Row(
-                                          children: [
-                                            Icon(
-                                              _layerIcon(l.id),
-                                              size: 16,
-                                              color: isSel ? const Color(0xFFFDA4AF) : Colors.white54,
-                                            ),
-                                            const SizedBox(width: 9),
-                                            Expanded(
-                                              child: Column(
-                                                crossAxisAlignment: CrossAxisAlignment.start,
-                                                children: [
-                                                  Text(
-                                                    l.label,
-                                                    maxLines: 1,
-                                                    overflow: TextOverflow.ellipsis,
-                                                    style: TextStyle(
-                                                      fontSize: 12,
-                                                      fontWeight: isSel ? FontWeight.w700 : FontWeight.w500,
-                                                      color: l.visible ? Colors.white : Colors.white38,
-                                                    ),
-                                                  ),
-                                                  const SizedBox(height: 2),
-                                                  Text(
-                                                    'x:${l.x.round()}  y:${l.y.round()}  ${(l.scale * 100).round()}%',
-                                                    style: const TextStyle(fontSize: 10, color: Colors.white38),
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                            IconButton(
-                                              constraints: const BoxConstraints.tightFor(width: 28, height: 28),
-                                              padding: EdgeInsets.zero,
-                                              tooltip: l.visible ? 'Hide layer' : 'Show layer',
-                                              icon: Icon(
-                                                l.visible ? Icons.visibility : Icons.visibility_off,
-                                                size: 16,
-                                                color: l.visible ? Colors.white70 : Colors.white30,
-                                              ),
-                                              onPressed: () => setState(() => l.visible = !l.visible),
-                                            ),
-                                          ],
+                                        child: Text(
+                                          '${_layers.where((l) => l.isBgElement).length}',
+                                          style: const TextStyle(fontSize: 9.5, color: Colors.white70),
                                         ),
                                       ),
-                                    ),
+                                    ],
                                   ),
-                                );
-                              }).toList(),
+                                ),
+                                ..._layers.where((l) => l.isBgElement).toList().reversed.map(_layerRowTile),
+                              ],
                             ),
                           ),
                         ],
@@ -875,7 +1102,11 @@ class _PosterEditorDialogState extends State<PosterEditorDialog> {
                                             child: Transform.scale(
                                               scale: viewScale * l.scale,
                                               alignment: Alignment.topLeft,
-                                              child: _buildLayerContent(l),
+                                              child: Transform.rotate(
+                                                angle: l.rotation * math.pi / 180.0,
+                                                alignment: Alignment.topLeft,
+                                                child: _buildLayerContent(l),
+                                              ),
                                             ),
                                           ),
                                         ),
@@ -1040,9 +1271,18 @@ class _PosterEditorDialogState extends State<PosterEditorDialog> {
                                       ],
                                     ),
 
-                                  // Transform Card (2-column compact sliders)
+                                  // Transform Card (2-column compact sliders + Rotation)
                                   _sectionCard(
                                     title: 'TRANSFORM & OPACITY',
+                                    trailing: _selected.rotation.abs() > 0.1
+                                        ? InkWell(
+                                            onTap: () => setState(() => _selected.rotation = 0),
+                                            child: const Text(
+                                              'Reset 0°',
+                                              style: TextStyle(fontSize: 10.5, color: Color(0xFFFDA4AF), fontWeight: FontWeight.w600),
+                                            ),
+                                          )
+                                        : null,
                                     children: [
                                       Row(
                                         children: [
@@ -1087,13 +1327,22 @@ class _PosterEditorDialogState extends State<PosterEditorDialog> {
                                             child: _compactSlider(
                                               label: 'Opacity',
                                               valueLabel: '${(_selected.opacity * 100).round()}%',
-                                              min: 0.1,
+                                              min: 0.05,
                                               max: 1.0,
                                               value: _selected.opacity,
                                               onChanged: (v) => setState(() => _selected.opacity = v),
                                             ),
                                           ),
                                         ],
+                                      ),
+                                      const SizedBox(height: 4),
+                                      _compactSlider(
+                                        label: 'Rotate',
+                                        valueLabel: '${_selected.rotation.round()}°',
+                                        min: -180,
+                                        max: 180,
+                                        value: _selected.rotation,
+                                        onChanged: (v) => setState(() => _selected.rotation = v),
                                       ),
                                       if (!_selected.isTextLayer && _selected.maxWidth != null) ...[
                                         const SizedBox(height: 4),

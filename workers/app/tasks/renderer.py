@@ -61,6 +61,13 @@ def _build_layout_override_css(layout: dict | None, canvas_width: int = 1080) ->
         return ""
     rules: list[str] = []
     selector_map = {
+        "glow": ".glow-orb",
+        "beam": ".beam",
+        "beam2": ".beam-secondary",
+        "slice3": ".slice-accent",
+        "dots": ".dots",
+        "dots2": ".dots-strip",
+        "frame": ".corner-frame",
         "logo": ".pk-logo-wrap",
         "date": ".date-wrap",
         "kicker": ".kicker",
@@ -70,6 +77,13 @@ def _build_layout_override_css(layout: dict | None, canvas_width: int = 1080) ->
         "hero": ".hero-cutout, .hero-photo",
     }
     z_index_map = {
+        "glow": 1,
+        "beam": 2,
+        "beam2": 2,
+        "slice3": 2,
+        "dots": 3,
+        "dots2": 3,
+        "frame": 3,
         "hero": 4,
         "logo": 20,
         "date": 20,
@@ -78,6 +92,7 @@ def _build_layout_override_css(layout: dict | None, canvas_width: int = 1080) ->
         "attrib": 17,
         "subcard": 18,
     }
+    bg_keys = ("glow", "beam", "beam2", "slice3", "dots", "dots2", "frame")
     for key, sel in selector_map.items():
         cfg = layout.get(key)
         if not isinstance(cfg, dict):
@@ -86,9 +101,12 @@ def _build_layout_override_css(layout: dict | None, canvas_width: int = 1080) ->
         if cfg.get("visible") is False:
             decls.append("display: none !important;")
         else:
+            if key in bg_keys:
+                decls.append("display: block !important;")
             x = cfg.get("x")
             y = cfg.get("y")
             scale = max(0.25, float(cfg.get("scale", 1.0) or 1.0))
+            rotation = float(cfg.get("rotation", 0.0) or 0.0)
             opacity = cfg.get("opacity", 1.0)
             fs = cfg.get("font_size")
             mw = cfg.get("max_width")
@@ -101,8 +119,10 @@ def _build_layout_override_css(layout: dict | None, canvas_width: int = 1080) ->
                 )
             else:
                 fx = 0.0
-            if scale is not None:
-                decls.append(f"transform: scale({scale:.3f}) !important; transform-origin: top left !important;")
+            decls.append(
+                f"transform: scale({scale:.3f}) rotate({rotation:.1f}deg) !important; "
+                "transform-origin: top left !important;"
+            )
             if opacity is not None:
                 decls.append(f"opacity: {max(0.05, min(1.0, float(opacity))):.3f} !important;")
             if fs is not None and key in ("kicker", "headline", "attrib", "subcard"):

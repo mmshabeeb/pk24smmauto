@@ -21,42 +21,99 @@
         radial-gradient(circle at 22% 14%, #52090F 0%, #2B0407 42%, #0C0102 100%);
     }
 
-    /* Signature diagonal crimson ribbon beam */
+    /* Background Graphic Elements (all repositionable, scalable, rotatable, hideable) */
+    .glow-orb {
+      position: absolute;
+      left: -140px;
+      top: -100px;
+      width: 780px;
+      height: 780px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(165, 16, 26, 0.58) 0%, rgba(110, 10, 18, 0.25) 42%, rgba(0, 0, 0, 0) 72%);
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    /* Signature diagonal crimson ribbon slice (top-right → bottom-left) */
     .beam {
       position: absolute;
-      top: -120px;
-      left: 390px;
-      width: 118px;
-      height: 1550px;
-      background: linear-gradient(180deg, rgba(165, 22, 28, 0.42) 0%, rgba(195, 28, 34, 0.28) 55%, rgba(90, 10, 14, 0.0) 100%);
+      top: -80px;
+      left: 515px;
+      width: 92px;
+      height: 1180px;
+      background: linear-gradient(180deg, rgba(220, 20, 28, 0.0) 0%, rgba(220, 20, 28, 0.52) 22%, rgba(190, 18, 26, 0.42) 55%, rgba(120, 10, 16, 0.0) 100%);
       transform: rotate(28deg);
       transform-origin: top left;
       pointer-events: none;
+      z-index: 2;
     }
     .beam-secondary {
       position: absolute;
-      bottom: -80px;
-      right: 120px;
-      width: 68px;
-      height: 760px;
-      background: linear-gradient(180deg, rgba(185, 28, 34, 0.0) 0%, rgba(185, 28, 34, 0.26) 45%, rgba(110, 12, 16, 0.12) 100%);
+      top: 520px;
+      left: 970px;
+      width: 56px;
+      height: 680px;
+      background: linear-gradient(180deg, rgba(220, 20, 28, 0.0) 0%, rgba(220, 20, 28, 0.42) 45%, rgba(110, 12, 16, 0.08) 100%);
       transform: rotate(-32deg);
-      transform-origin: bottom right;
+      transform-origin: top left;
       pointer-events: none;
+      z-index: 2;
     }
 
-    /* Subtle crimson halftone dot cluster on right side behind person */
+    /* Subtle crimson halftone dot cluster on right side behind subject */
     .dots {
       position: absolute;
-      right: 24px;
-      top: 560px;
-      width: 340px;
+      left: 690px;
+      top: 520px;
+      width: 360px;
       height: 300px;
-      background-image: radial-gradient(rgba(220, 38, 38, 0.34) 3px, transparent 3.5px);
+      background-image: radial-gradient(rgba(235, 38, 46, 0.55) 3px, transparent 3.5px);
       background-size: 18px 18px;
-      mask-image: radial-gradient(ellipse at 65% 50%, rgba(0,0,0,1) 0%, rgba(0,0,0,0) 72%);
-      -webkit-mask-image: radial-gradient(ellipse at 65% 50%, rgba(0,0,0,1) 0%, rgba(0,0,0,0) 72%);
+      mask-image: radial-gradient(ellipse at 60% 50%, rgba(0,0,0,1) 0%, rgba(0,0,0,0) 72%);
+      -webkit-mask-image: radial-gradient(ellipse at 60% 50%, rgba(0,0,0,1) 0%, rgba(0,0,0,0) 72%);
       pointer-events: none;
+      z-index: 3;
+    }
+
+    /* Bonus optional editorial graphics (OFF by default; toggle in Layers panel) */
+    .slice-accent {
+      display: none;
+      position: absolute;
+      left: 860px;
+      top: -60px;
+      width: 24px;
+      height: 540px;
+      background: linear-gradient(180deg, rgba(240, 72, 72, 0.85) 0%, rgba(220, 20, 28, 0.35) 65%, rgba(220, 20, 28, 0.0) 100%);
+      transform: rotate(28deg);
+      transform-origin: top left;
+      pointer-events: none;
+      z-index: 2;
+    }
+    .corner-frame {
+      display: none;
+      position: absolute;
+      left: 36px;
+      top: 30px;
+      width: 1008px;
+      height: 1290px;
+      border: 2px solid rgba(235, 38, 46, 0.42);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+      pointer-events: none;
+      z-index: 3;
+    }
+    .dots-strip {
+      display: none;
+      position: absolute;
+      left: 48px;
+      top: 158px;
+      width: 440px;
+      height: 56px;
+      background-image: radial-gradient(rgba(255, 255, 255, 0.28) 2.2px, transparent 2.8px);
+      background-size: 16px 16px;
+      mask-image: linear-gradient(90deg, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0) 100%);
+      -webkit-mask-image: linear-gradient(90deg, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0) 100%);
+      pointer-events: none;
+      z-index: 3;
     }
 
     /* Hero visual slot (injected dynamically by renderer.py) */
@@ -243,9 +300,13 @@
 </head>
 <body>
   <div class="canvas">
+    <div class="glow-orb"></div>
     <div class="beam"></div>
     <div class="beam-secondary"></div>
+    <div class="slice-accent"></div>
     <div class="dots"></div>
+    <div class="dots-strip"></div>
+    <div class="corner-frame"></div>
     {{HERO_IMG_TAG}}
     {{PHOTO_FADE_TAG}}
 

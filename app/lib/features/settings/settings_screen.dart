@@ -12,6 +12,7 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   List<dynamic> _sources = [];
+  List<dynamic> _socialAccounts = [];
   List<dynamic> _templates = [];
   String _rewriteProvider = 'pollinations';
   String _imageProvider = 'pollinations';
@@ -43,10 +44,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     try {
       final srcRes = await ApiClient.instance.getJson('/api/v1/sources');
       final brandRes = await ApiClient.instance.getJson('/api/v1/settings/brand');
+      final socialRes = await ApiClient.instance.getJson('/api/v1/settings/social-accounts').catchError((_) => {'items': []});
       final brand = brandRes['brand'] as Map<String, dynamic>? ?? {};
       final examples = brand['few_shot_examples_json'];
       setState(() {
         _sources = srcRes['items'] as List<dynamic>? ?? [];
+        _socialAccounts = socialRes['items'] as List<dynamic>? ?? [];
         _templates = brandRes['templates'] as List<dynamic>? ?? [];
         _brandNameCtrl.text = brand['brand_name']?.toString() ?? 'Prime Kerala 24x7';
         _promptCtrl.text = brand['rewrite_system_prompt']?.toString() ?? '';
@@ -125,6 +128,106 @@ class _SettingsScreenState extends State<SettingsScreen> {
     } catch (e) {
       if (mounted) await showAppPopup(context, title: 'Save Failed', message: '$e', isError: true);
     }
+  }
+
+  Future<void> _connectSocialDialog(String platform) async {
+    final nameCtrl = TextEditingController(text: 'Prime Kerala 24x7');
+    final idCtrl = TextEditingController();
+    final tokenCtrl = TextEditingController();
+    final labelMap = {
+      'instagram': 'Instagram Business',
+      'facebook': 'Facebook Page',
+      'threads': 'Threads',
+      'x': 'X (Twitter)',
+    };
+    final idHintMap = {
+      'instagram': 'IG Business Account ID (e.g. 178414...)',
+      'facebook': 'Facebook Page ID (e.g. 102938...)',
+      'threads': 'Threads User ID',
+      'x': 'X Account ID / Handle',
+    };
+
+    final ok = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFF0F172A),
+        title: Text('Connect ${labelMap[platform] ?? platform}'),
+        content: SizedBox(
+          width: 440,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Display Name', isDense: true)),
+              const SizedBox(height: 10),
+              TextField(controller: idCtrl, decoration: InputDecoration(labelText: idHintMap[platform] ?? 'Account ID', isDense: true)),
+              const SizedBox(height: 10),
+              TextField(
+                controller: tokenCtrl,
+                obscureText: true,
+                decoration: const InputDecoration(labelText: 'Long-Lived Access Token', isDense: true),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFE11D48)),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Save & Connect'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await ApiClient.instance.postJson('/api/v1/settings/social-accounts', {
+        'platform': platform,
+        'account_name': nameCtrl.text.trim(),
+        'remote_account_id': idCtrl.text.trim(),
+        'access_token': tokenCtrl.text.trim(),
+      });
+      await _loadAll();
+      if (mounted) {
+        await showAppPopup(
+          context,
+          title: 'Account Connected',
+          message: '${labelMap[platform] ?? platform} credentials saved (AES-256 encrypted). Click "Verify" to test the token live.',
+        );
+      }
+    } catch (e) {
+      if (mounted) await showAppPopup(context, title: 'Connection Failed', message: '$e', isError: true);
+    }
+  }
+
+  Future<void> _verifySocial(String id, String label) async {
+    try {
+      final res = await ApiClient.instance.postJson('/api/v1/settings/social-accounts/$id/verify', {});
+      final profile = res['profile'];
+      if (mounted) {
+        await showAppPopup(
+          context,
+          title: '$label Verified ✓',
+          message: profile != null ? 'Live Meta API response:\n$profile' : (res['note']?.toString() ?? 'Token is valid!'),
+        );
+      }
+    } catch (e) {
+      if (mounted) await showAppPopup(context, title: '$label Verification Failed', message: '$e', isError: true);
+    }
+  }
+
+  Future<void> _deleteSocial(String id) async {
+    final ok = await showAppPopup(
+      context,
+      title: 'Disconnect Account?',
+      message: 'Remove this social account token from PK24 Studio?',
+      isError: true,
+      okLabel: 'Disconnect',
+    );
+    if (!ok) return;
+    await ApiClient.instance.deleteJson('/api/v1/settings/social-accounts/$id');
+    await _loadAll();
   }
 
   Future<void> _addSourceDialog() async {
@@ -357,6 +460,76 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             style: FilledButton.styleFrom(backgroundColor: const Color(0xFFE11D48)),
                           ),
                         ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const Text(
+                          'Social Media Accounts (Meta Graph API — Fetch & Publish)',
+                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          'Connect your Meta Business tokens to automatically fetch posts/images from Instagram & Facebook and publish to Instagram, Facebook & Threads.',
+                          style: TextStyle(fontSize: 12.5, color: Colors.white.withOpacity(0.65)),
+                        ),
+                        const SizedBox(height: 14),
+                        Wrap(
+                          spacing: 10,
+                          runSpacing: 10,
+                          children: [
+                            OutlinedButton.icon(
+                              onPressed: () => _connectSocialDialog('instagram'),
+                              icon: const Icon(Icons.camera_alt_outlined, size: 17),
+                              label: const Text('Connect Instagram'),
+                            ),
+                            OutlinedButton.icon(
+                              onPressed: () => _connectSocialDialog('facebook'),
+                              icon: const Icon(Icons.facebook, size: 17),
+                              label: const Text('Connect Facebook Page'),
+                            ),
+                            OutlinedButton.icon(
+                              onPressed: () => _connectSocialDialog('threads'),
+                              icon: const Icon(Icons.alternate_email, size: 17),
+                              label: const Text('Connect Threads'),
+                            ),
+                          ],
+                        ),
+                        if (_socialAccounts.isNotEmpty) ...[
+                          const SizedBox(height: 14),
+                          ..._socialAccounts.map((raw) {
+                            final acc = raw as Map<String, dynamic>;
+                            final id = acc['id'].toString();
+                            final platform = (acc['platform'] ?? '').toString().toUpperCase();
+                            return ListTile(
+                              dense: true,
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 6),
+                              leading: const Icon(Icons.check_circle, color: Colors.greenAccent, size: 20),
+                              title: Text('$platform — ${acc['account_name']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                              subtitle: Text('ID: ${acc['remote_account_id']}', style: const TextStyle(fontSize: 11.5, color: Colors.white60)),
+                              trailing: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  TextButton(
+                                    onPressed: () => _verifySocial(id, platform),
+                                    child: const Text('Verify'),
+                                  ),
+                                  IconButton(
+                                    icon: const Icon(Icons.delete_outline, color: Colors.redAccent, size: 19),
+                                    onPressed: () => _deleteSocial(id),
+                                  ),
+                                ],
+                              ),
+                            );
+                          }),
+                        ],
                       ],
                     ),
                   ),

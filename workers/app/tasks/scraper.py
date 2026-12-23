@@ -7,6 +7,8 @@ import feedparser
 import httpx
 from bs4 import BeautifulSoup
 from app.celery_app import celery_app
+from app.config import settings
+from app.crypto import decrypt_secret
 from app.db import get_conn
 
 
@@ -158,6 +160,103 @@ def _fetch_html_og(url: str) -> list[dict]:
     ]
 
 
+def _fetch_facebook_page(page_id_or_url: str, token: str) -> list[dict]:
+    """Fetches posts + full_picture images from a Facebook Page via Meta Graph API."""
+    base = f"https://graph.facebook.com/{settings.meta_graph_version}"
+    raw = page_id_or_url.strip().rstrip("/")
+    page_ref = raw.split("/")[-1].split("?")[0] if "facebook.com" in raw.lower() else raw
+    resp = httpx.get(
+        f"{base}/{page_ref}/posts",
+        params={
+            "fields": "id,message,story,full_picture,permalink_url,created_time",
+            "limit": 15,
+            "access_token": token,
+        },
+        timeout=20.0,
+    )
+    resp.raise_for_status()
+    items = []
+    for p in resp.json().get("data", []):
+        text = _clean_text(p.get("message") or p.get("story") or "")
+        if not text:
+            continue
+        title = text.split("\n", 1)[0][:140].strip()
+        pub_dt = None
+        if p.get("created_time"):
+            try:
+                pub_dt = datetime.fromisoformat(p["created_time"].replace("Z", "+00:00"))
+            except Exception:
+                pub_dt = datetime.now(timezone.utc)
+        items.append(
+            {
+                "external_id": p.get("id") or p.get("permalink_url"),
+                "title": title,
+                "body_text": text,
+                "media_url": p.get("full_picture"),
+                "source_url": p.get("permalink_url") or f"https://www.facebook.com/{p.get('id')}",
+                "published_at": pub_dt or datetime.now(timezone.utc),
+            }
+        )
+    return items
+
+
+def _fetch_instagram_account(my_ig_id: str, target_handle_or_url: str, token: str) -> list[dict]:
+    """Fetches recent IG posts (caption + image) via own account /media or Business Discovery."""
+    base = f"https://graph.facebook.com/{settings.meta_graph_version}"
+    raw = target_handle_or_url.strip().rstrip("/")
+    handle = raw.split("/")[-1].lstrip("@").split("?")[0] if raw else ""
+
+    # If handle is empty or equals connected account ID, read own media directly
+    if not handle or handle == my_ig_id:
+        resp = httpx.get(
+            f"{base}/{my_ig_id}/media",
+            params={
+                "fields": "id,caption,media_type,media_url,thumbnail_url,permalink,timestamp",
+                "limit": 15,
+                "access_token": token,
+            },
+            timeout=20.0,
+        )
+        resp.raise_for_status()
+        media_list = resp.json().get("data", [])
+    else:
+        fields = f"business_discovery.username({handle}){{media.limit(15){{id,caption,media_type,media_url,thumbnail_url,permalink,timestamp}}}}"
+        resp = httpx.get(
+            f"{base}/{my_ig_id}",
+            params={"fields": fields, "access_token": token},
+            timeout=20.0,
+        )
+        resp.raise_for_status()
+        media_list = (
+            resp.json().get("business_discovery", {}).get("media", {}).get("data", [])
+        )
+
+    items = []
+    for m in media_list:
+        caption = _clean_text(m.get("caption") or "")
+        if not caption:
+            continue
+        media_url = m.get("media_url") if m.get("media_type") != "VIDEO" else (m.get("thumbnail_url") or m.get("media_url"))
+        title = caption.split("\n", 1)[0][:140].strip()
+        pub_dt = None
+        if m.get("timestamp"):
+            try:
+                pub_dt = datetime.fromisoformat(m["timestamp"].replace("Z", "+00:00"))
+            except Exception:
+                pub_dt = datetime.now(timezone.utc)
+        items.append(
+            {
+                "external_id": m.get("id") or m.get("permalink"),
+                "title": title,
+                "body_text": caption,
+                "media_url": media_url,
+                "source_url": m.get("permalink") or f"https://www.instagram.com/p/{m.get('id')}/",
+                "published_at": pub_dt or datetime.now(timezone.utc),
+            }
+        )
+    return items
+
+
 @celery_app.task(name="app.tasks.scraper.refresh_all_sources", bind=True)
 def refresh_all_sources(self, job_id: str) -> dict:
     with get_conn() as conn:
@@ -168,6 +267,21 @@ def refresh_all_sources(self, job_id: str) -> dict:
         sources = conn.execute(
             "SELECT id, name, platform, source_mode, url FROM sources WHERE is_active = TRUE ORDER BY name ASC"
         ).fetchall()
+        accounts_rows = conn.execute(
+            "SELECT platform, remote_account_id, access_token_enc FROM social_accounts WHERE is_active = TRUE ORDER BY updated_at DESC"
+        ).fetchall()
+
+    meta_accounts: dict[str, dict] = {}
+    for row in accounts_rows:
+        p = row["platform"]
+        if p not in meta_accounts:
+            try:
+                meta_accounts[p] = {
+                    "id": row["remote_account_id"],
+                    "token": decrypt_secret(row["access_token_enc"]),
+                }
+            except Exception:
+                pass
 
     inserted = 0
     processed = 0
@@ -177,7 +291,13 @@ def refresh_all_sources(self, job_id: str) -> dict:
         processed += 1
         try:
             mode = src["source_mode"]
-            if mode == "rss":
+            platform = (src.get("platform") or "website").lower()
+            if platform == "facebook" and mode != "rss" and "facebook" in meta_accounts:
+                items = _fetch_facebook_page(src["url"], meta_accounts["facebook"]["token"])
+            elif platform == "instagram" and mode != "rss" and "instagram" in meta_accounts:
+                ig = meta_accounts["instagram"]
+                items = _fetch_instagram_account(ig["id"], src["url"], ig["token"])
+            elif mode == "rss":
                 items = _fetch_rss(src["url"])
             elif mode == "html":
                 items = _fetch_html_og(src["url"])

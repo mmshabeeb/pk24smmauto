@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { query } from '../../config/db.js';
 import { uploadMedia } from '../../config/s3.js';
 import { requireAdmin, requireAuth } from '../../plugins/auth.js';
-import { encryptSecret } from '../../utils/security.js';
+import { encryptSecret, decryptSecret } from '../../utils/security.js';
 
 const brandSchema = z.object({
   brand_name: z.string().min(1).max(120).optional(),
@@ -98,5 +98,43 @@ export async function settingsRoutes(app: FastifyInstance) {
       [platform, account_name, remote_account_id, encrypted]
     );
     return reply.code(201).send(res.rows[0]);
+  });
+
+  app.post('/api/v1/settings/social-accounts/:id/verify', { preHandler: [requireAdmin] }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const accRes = await query(
+      `SELECT id, platform, account_name, remote_account_id, access_token_enc FROM social_accounts WHERE id = $1`,
+      [id]
+    );
+    if (accRes.rowCount === 0) return reply.code(404).send({ error: 'Social account not found' });
+    const acc = accRes.rows[0];
+    try {
+      const token = decryptSecret(acc.access_token_enc);
+      const accId = encodeURIComponent(acc.remote_account_id);
+      let url = '';
+      if (acc.platform === 'threads') {
+        url = `https://graph.threads.net/v1.0/${accId}?fields=id,username,name&access_token=${encodeURIComponent(token)}`;
+      } else if (acc.platform === 'instagram') {
+        url = `https://graph.facebook.com/v21.0/${accId}?fields=id,username,name&access_token=${encodeURIComponent(token)}`;
+      } else if (acc.platform === 'facebook') {
+        url = `https://graph.facebook.com/v21.0/${accId}?fields=id,name&access_token=${encodeURIComponent(token)}`;
+      } else {
+        return reply.send({ ok: true, platform: acc.platform, note: 'Token stored (manual verification required for X).' });
+      }
+      const r = await fetch(url);
+      const data = await r.json();
+      if (!r.ok) {
+        return reply.code(400).send({ ok: false, error: (data as { error?: { message?: string } })?.error?.message || `Meta API HTTP ${r.status}` });
+      }
+      return { ok: true, platform: acc.platform, profile: data };
+    } catch (err) {
+      return reply.code(400).send({ ok: false, error: err instanceof Error ? err.message : 'Verification failed' });
+    }
+  });
+
+  app.delete('/api/v1/settings/social-accounts/:id', { preHandler: [requireAdmin] }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    await query(`DELETE FROM social_accounts WHERE id = $1`, [id]);
+    return reply.send({ deleted: true, id });
   });
 }

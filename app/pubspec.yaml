@@ -19,6 +19,8 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/images/pk24_official_logo.png
   fonts:
     - family: PK24Headline
       fonts:

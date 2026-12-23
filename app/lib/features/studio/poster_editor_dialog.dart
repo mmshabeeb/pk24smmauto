@@ -291,52 +291,12 @@ class _PosterEditorDialogState extends State<PosterEditorDialog> {
       case 'logo':
         return Opacity(
           opacity: layer.opacity.clamp(0.1, 1.0),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        color: const Color(0xFFDC141C),
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                        child: const Text(
-                          'PRIME',
-                          style: TextStyle(color: Colors.white, fontSize: 36, fontWeight: FontWeight.w900, letterSpacing: 2),
-                        ),
-                      ),
-                      Container(
-                        color: Colors.white,
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
-                        child: const Text(
-                          'KERALA',
-                          style: TextStyle(color: Colors.black, fontSize: 32, fontWeight: FontWeight.w900, letterSpacing: 1),
-                        ),
-                      ),
-                    ],
-                  ),
-                  Container(
-                    color: Colors.black,
-                    width: 38,
-                    height: 98,
-                    alignment: Alignment.center,
-                    child: const RotatedBox(
-                      quarterTurns: 3,
-                      child: Text('24×7', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900)),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 5),
-              const Text(
-                'NEWS | BUSINESS | ENTERTAINMENT',
-                style: TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.8),
-              ),
-            ],
+          child: SizedBox(
+            width: 280,
+            child: Image.asset(
+              'assets/images/pk24_official_logo.png',
+              fit: BoxFit.contain,
+            ),
           ),
         );
       case 'date':

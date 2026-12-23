@@ -13,6 +13,7 @@ from app.db import get_conn
 from app.storage import upload_bytes
 
 TEMPLATE_PATH = Path(__file__).resolve().parent.parent / "templates" / "poster_base.html"
+LOGO_PATH = Path(__file__).resolve().parent.parent / "templates" / "assets" / "pk24_official_logo.png"
 ENABLE_LOCAL_CUTOUT = os.getenv("ENABLE_LOCAL_CUTOUT", "true").lower() == "true"
 IST = timezone(timedelta(hours=5, minutes=30))
 
@@ -336,11 +337,17 @@ def render_poster(self, post_id: str) -> dict:
             photo_fade_tag = ""
             engine_label = "pk24-text-only"
 
+        logo_data_uri = ""
+        if LOGO_PATH.exists():
+            logo_b64 = base64.b64encode(LOGO_PATH.read_bytes()).decode("ascii")
+            logo_data_uri = f"data:image/png;base64,{logo_b64}"
+
         override_css = _build_layout_override_css(post.get("layout_json"), width)
         raw_html = TEMPLATE_PATH.read_text(encoding="utf-8")
         rendered_html = (
             raw_html.replace("{{WIDTH}}", str(width))
             .replace("{{HEIGHT}}", str(height))
+            .replace("{{LOGO_DATA_URI}}", logo_data_uri)
             .replace("{{HERO_CSS}}", f"{hero_css}\n{override_css}")
             .replace("{{HERO_IMG_TAG}}", hero_img_tag)
             .replace("{{PHOTO_FADE_TAG}}", photo_fade_tag)

@@ -10,6 +10,7 @@ import { feedRoutes } from './modules/feed/routes.js';
 import { articlesRoutes } from './modules/articles/routes.js';
 import { postsRoutes } from './modules/posts/routes.js';
 import { settingsRoutes } from './modules/settings/routes.js';
+import { cmsRoutes } from './modules/cms/routes.js';
 const app = Fastify({
     logger: true,
     trustProxy: true,
@@ -34,6 +35,7 @@ await app.register(feedRoutes);
 await app.register(articlesRoutes);
 await app.register(postsRoutes);
 await app.register(settingsRoutes);
+await app.register(cmsRoutes);
 const shutdown = async () => {
     await app.close();
     await pool.end();

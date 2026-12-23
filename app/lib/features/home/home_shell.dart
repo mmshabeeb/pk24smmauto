@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/api_client.dart';
+import '../cms/cms_screen.dart';
 import '../feed/feed_screen.dart';
 import '../settings/settings_screen.dart';
 import '../studio/studio_screen.dart';
@@ -25,6 +26,7 @@ class _HomeShellState extends State<HomeShell> {
     final pages = [
       FeedScreen(onOpenStudio: () => setState(() => _index = 1)),
       const StudioScreen(),
+      CmsScreen(onOpenStudio: () => setState(() => _index = 1)),
       const SettingsScreen(),
     ];
 
@@ -75,6 +77,11 @@ class _HomeShellState extends State<HomeShell> {
                   label: Text('Studio'),
                 ),
                 NavigationRailDestination(
+                  icon: Icon(Icons.admin_panel_settings_outlined),
+                  selectedIcon: Icon(Icons.admin_panel_settings),
+                  label: Text('CMS Panel'),
+                ),
+                NavigationRailDestination(
                   icon: Icon(Icons.settings_outlined),
                   selectedIcon: Icon(Icons.settings),
                   label: Text('Settings'),
@@ -96,6 +103,7 @@ class _HomeShellState extends State<HomeShell> {
         destinations: const [
           NavigationDestination(icon: Icon(Icons.dynamic_feed), label: 'Feed'),
           NavigationDestination(icon: Icon(Icons.auto_awesome), label: 'Studio'),
+          NavigationDestination(icon: Icon(Icons.admin_panel_settings), label: 'CMS'),
           NavigationDestination(icon: Icon(Icons.settings), label: 'Settings'),
         ],
       ),

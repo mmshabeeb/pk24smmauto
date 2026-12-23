@@ -28,6 +28,7 @@ const envSchema = z.object({
     .string()
     .default('true')
     .transform((v) => v === 'true'),
+  CMS_API_URL: z.string().default('https://primekerala24x7.com'),
 });
 
 export const env = envSchema.parse(process.env);

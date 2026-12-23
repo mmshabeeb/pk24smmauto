@@ -371,16 +371,23 @@ def render_poster(self, post_id: str) -> dict:
         elif img_bytes:
             clean_hero_url = post.get("bg_image_url") or post.get("orig_media_url")
             data_uri = f"data:{img_ct};base64,{base64.b64encode(img_bytes).decode('ascii')}"
-            # Full news scene mode (Starship, accidents, rallies, G20, wide shots):
-            # Placed cleanly across the bottom 52% with smooth crimson fade up into the backdrop!
+            # When the user saves from the Layer Editor (hero_cfg present), skip the legacy
+            # .photo-fade overlay curtain because it cuts across y=610 above the background
+            # frame/slices/dots (z-index 1..3) and darkens the hero photo differently from the editor.
+            # Editor-controlled Blend Top/Bottom uses CSS mask-image directly on .hero-photo.
+            use_legacy_fade = not bool(hero_cfg)
             hero_css = (
                 ".hero-photo { position: absolute; left: 0; right: 0; bottom: 0; "
                 f"width: {width}px; height: 680px; object-fit: cover; object-position: {fx}% {fy}%; z-index: 4; }}"
-                ".photo-fade { position: absolute; left: 0; right: 0; bottom: 0; height: 740px; z-index: 6; "
-                "background: linear-gradient(180deg, #1E0305 0%, rgba(30,3,5,0.92) 18%, rgba(30,3,5,0.28) 48%, rgba(12,1,2,0.0) 82%); }"
+                + (
+                    ".photo-fade { position: absolute; left: 0; right: 0; bottom: 0; height: 680px; z-index: 5; pointer-events: none; "
+                    "background: linear-gradient(180deg, rgba(30,3,5,0.0) 0%, rgba(30,3,5,0.68) 12%, rgba(30,3,5,0.18) 38%, rgba(12,1,2,0.0) 70%); }"
+                    if use_legacy_fade
+                    else ""
+                )
             )
             hero_img_tag = f'<img class="hero-photo" src="{data_uri}" />'
-            photo_fade_tag = '<div class="photo-fade"></div>'
+            photo_fade_tag = '<div class="photo-fade"></div>' if use_legacy_fade else ""
             engine_label = "full-scene-blend-pk24"
         else:
             hero_css = ""

@@ -51,6 +51,19 @@
         </div>
       </div>
     </div>
+
+    <!-- Mobile App-Style Curved Segmented Slide Tab: [ NEWS | VIDEOS ] -->
+    <div id="mobileSlideTabs" class="mobile-slide-tabs" role="tablist" aria-label="Content type">
+      <div class="slide-tab-track">
+        <span id="slideThumb" class="slide-tab-thumb"></span>
+        <button id="tabNewsBtn" class="slide-tab-btn active" role="tab" aria-selected="true" data-mtab="news">
+          NEWS
+        </button>
+        <button id="tabVideosBtn" class="slide-tab-btn" role="tab" aria-selected="false" data-mtab="videos">
+          VIDEOS
+        </button>
+      </div>
+    </div>
   </header>
 
   <main id="top" class="container page-main">
@@ -130,6 +143,51 @@
       <div id="videoBody" class="video-body"></div>
     </div>
   </div>
+
+  <!-- Mobile Bottom Sheet (Categories / Notifications / Profile) -->
+  <div id="mobileSheet" class="modal hidden" role="dialog" aria-modal="true" aria-label="Menu">
+    <div class="modal-backdrop" id="sheetBackdrop"></div>
+    <div class="sheet-dialog">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <h3 id="sheetTitle">Categories</h3>
+        <button id="sheetClose" class="modal-close" aria-label="Close">✕</button>
+      </div>
+      <div id="sheetBody" class="sheet-body"></div>
+    </div>
+  </div>
+
+  <!-- Mobile Fixed Bottom Navigation Bar (exact same 5 icons as before) -->
+  <nav id="mobileBottomNav" class="mobile-bottom-nav" aria-label="Mobile Navigation">
+    <button class="bnav-btn active" data-bnav="home" aria-label="Home">
+      <span class="bnav-indicator"></span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 10v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V10"/></svg>
+      <span>Home</span>
+    </button>
+    <button class="bnav-btn" data-bnav="video" aria-label="Video">
+      <span class="bnav-indicator"></span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><polygon points="10 8 16 12 10 16 10 8" fill="currentColor" stroke="none"/></svg>
+      <span>Video</span>
+    </button>
+    <button class="bnav-btn" data-bnav="categories" aria-label="Categories">
+      <span class="bnav-indicator"></span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      <span>Categories</span>
+    </button>
+    <button class="bnav-btn" data-bnav="notifications" aria-label="Notifications">
+      <span class="bnav-indicator"></span>
+      <span class="bnav-icon-wrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+        <span id="notifBadge" class="notif-badge hidden">0</span>
+      </span>
+      <span>Notifications</span>
+    </button>
+    <button class="bnav-btn" data-bnav="profile" aria-label="Profile">
+      <span class="bnav-indicator"></span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg>
+      <span>Profile</span>
+    </button>
+  </nav>
 
   <script src="./app.js" defer></script>
 </body>

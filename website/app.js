@@ -13,8 +13,10 @@
   };
 
   let allArticles = [];
+  let allShorts = [];
   let activeCategory = 'all';
   let searchQuery = '';
+  let mobileTab = 'news'; // 'news' | 'videos'
 
   const esc = (v) =>
     String(v ?? '')
@@ -294,6 +296,93 @@
     document.body.style.overflow = 'hidden';
   }
 
+  function setMobileTab(tab) {
+    mobileTab = tab === 'videos' ? 'videos' : 'news';
+    document.body.classList.toggle('mobile-tab-news', mobileTab === 'news');
+    document.body.classList.toggle('mobile-tab-videos', mobileTab === 'videos');
+    const track = document.querySelector('.slide-tab-track');
+    track?.classList.toggle('videos-active', mobileTab === 'videos');
+    document.getElementById('tabNewsBtn')?.classList.toggle('active', mobileTab === 'news');
+    document.getElementById('tabVideosBtn')?.classList.toggle('active', mobileTab === 'videos');
+    document.getElementById('tabNewsBtn')?.setAttribute('aria-selected', String(mobileTab === 'news'));
+    document.getElementById('tabVideosBtn')?.setAttribute('aria-selected', String(mobileTab === 'videos'));
+    setBottomNavActive(mobileTab === 'videos' ? 'video' : 'home');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function setBottomNavActive(id) {
+    document.querySelectorAll('.bnav-btn').forEach((b) =>
+      b.classList.toggle('active', b.dataset.bnav === id)
+    );
+  }
+
+  function closeSheet() {
+    document.getElementById('mobileSheet')?.classList.add('hidden');
+    document.body.style.overflow = '';
+  }
+
+  function openSheet(kind) {
+    const sheet = document.getElementById('mobileSheet');
+    const title = document.getElementById('sheetTitle');
+    const body = document.getElementById('sheetBody');
+    if (!sheet || !title || !body) return;
+
+    if (kind === 'categories') {
+      title.textContent = 'Categories';
+      body.innerHTML = `
+        <div class="sheet-cat-grid">
+          ${Object.entries(CATEGORY_LABELS)
+            .map(
+              ([k, label]) =>
+                `<button class="sheet-cat-btn ${activeCategory === k ? 'active' : ''}" data-scat="${esc(k)}">${esc(label)}</button>`
+            )
+            .join('')}
+        </div>
+      `;
+      body.querySelectorAll('.sheet-cat-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeCategory = btn.dataset.scat || 'all';
+          document.querySelectorAll('.nav-pill').forEach((b) =>
+            b.classList.toggle('active', b.dataset.category === activeCategory)
+          );
+          renderGrid();
+          setMobileTab('news');
+          closeSheet();
+        });
+      });
+    } else if (kind === 'notifications') {
+      title.textContent = 'Breaking Updates';
+      const items = allArticles.filter((a) => a.isBreaking || a.isTrending).slice(0, 8);
+      const list = items.length ? items : allArticles.slice(0, 6);
+      body.innerHTML = list.length
+        ? list
+            .map(
+              (a) =>
+                `<div class="sheet-notif-item" data-nid="${esc(a.id)}"><h4>${esc(titleOf(a))}</h4><span>${esc(CATEGORY_LABELS[catOf(a)] || catOf(a))} • ${esc(a.publishedAt || 'Just now')}</span></div>`
+            )
+            .join('')
+        : '<p style="color:#a1a1aa;text-align:center;padding:24px;">No breaking updates yet.</p>';
+      body.querySelectorAll('.sheet-notif-item').forEach((el) => {
+        el.addEventListener('click', () => {
+          const found = allArticles.find((a) => String(a.id) === el.dataset.nid);
+          closeSheet();
+          if (found) openArticleModal(found);
+        });
+      });
+    } else {
+      title.textContent = 'Prime Kerala 24x7';
+      body.innerHTML = `
+        <div style="text-align:center;padding:10px 4px 16px;">
+          <img src="./assets/pk24_official_logo.png" alt="Prime Kerala 24x7" style="height:48px;margin-bottom:12px;" />
+          <p style="font-size:13.5px;color:#d4d4d8;margin-bottom:16px;">Manage news, AI posters, video shorts, and live publishing from one unified Studio &amp; CMS login.</p>
+          <a href="https://studio.primekerala24x7.com" target="_blank" rel="noopener" class="read-btn" style="margin:0 auto;">Open Studio &amp; CMS Login →</a>
+        </div>
+      `;
+    }
+    sheet.classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+  }
+
   function closeModals() {
     document.getElementById('articleModal')?.classList.add('hidden');
     const videoModal = document.getElementById('videoModal');
@@ -302,6 +391,7 @@
       const v = videoModal.querySelector('video');
       if (v) v.pause();
     }
+    closeSheet();
     document.body.style.overflow = '';
   }
 
@@ -332,8 +422,50 @@
     document.getElementById('modalBackdrop')?.addEventListener('click', closeModals);
     document.getElementById('videoClose')?.addEventListener('click', closeModals);
     document.getElementById('videoBackdrop')?.addEventListener('click', closeModals);
+    document.getElementById('sheetClose')?.addEventListener('click', closeSheet);
+    document.getElementById('sheetBackdrop')?.addEventListener('click', closeSheet);
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') closeModals();
+    });
+
+    // Mobile slide tabs: News (default) | Videos
+    setMobileTab('news');
+    document.getElementById('tabNewsBtn')?.addEventListener('click', () => setMobileTab('news'));
+    document.getElementById('tabVideosBtn')?.addEventListener('click', () => setMobileTab('videos'));
+
+    // Touch swipe left/right between News and Videos on mobile
+    let touchStartX = 0;
+    let touchStartY = 0;
+    document.addEventListener('touchstart', (e) => {
+      if (window.innerWidth > 820) return;
+      touchStartX = e.changedTouches[0].clientX;
+      touchStartY = e.changedTouches[0].clientY;
+    }, { passive: true });
+    document.addEventListener('touchend', (e) => {
+      if (window.innerWidth > 820) return;
+      const dx = e.changedTouches[0].clientX - touchStartX;
+      const dy = e.changedTouches[0].clientY - touchStartY;
+      if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.6) {
+        if (dx < 0 && mobileTab === 'news') setMobileTab('videos');
+        if (dx > 0 && mobileTab === 'videos') setMobileTab('news');
+      }
+    }, { passive: true });
+
+    // Mobile bottom navigation bar (5 tabs matching previous app)
+    document.querySelectorAll('.bnav-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.bnav;
+        setBottomNavActive(id);
+        if (id === 'home') {
+          activeCategory = 'all';
+          renderGrid();
+          setMobileTab('news');
+        } else if (id === 'video') {
+          setMobileTab('videos');
+        } else if (id === 'categories' || id === 'notifications' || id === 'profile') {
+          openSheet(id);
+        }
+      });
     });
 
     try {
@@ -344,11 +476,18 @@
       ]);
 
       allArticles = artRes.status === 'fulfilled' && Array.isArray(artRes.value) ? artRes.value : [];
+      const breakingCount = allArticles.filter((a) => a.isBreaking || a.isTrending).length;
+      const badge = document.getElementById('notifBadge');
+      if (badge && breakingCount > 0) {
+        badge.textContent = String(Math.min(breakingCount, 9));
+        badge.classList.remove('hidden');
+      }
       renderTicker(allArticles);
       renderGrid();
 
       if (shortsRes.status === 'fulfilled' && Array.isArray(shortsRes.value)) {
-        renderShorts(shortsRes.value);
+        allShorts = shortsRes.value;
+        renderShorts(allShorts);
       }
       if (mktRes.status === 'fulfilled' && mktRes.value) {
         renderMarkets(mktRes.value);

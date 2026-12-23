@@ -3,6 +3,15 @@ from app.db import get_conn
 from app.providers.factory import get_rewrite_provider
 
 
+EDITORIAL_ANGLES = [
+    "Direct Breaking News angle: crisp, urgent, high-impact lead headline and factual reporting.",
+    "Public Impact angle: highlight how this news directly affects common people, families, or citizens.",
+    "Analytical Context angle: frame why this development matters and its broader significance.",
+    "Social Viral Hook angle: scroll-stopping, engaging opening tailored for Instagram/Facebook readers.",
+    "Sharp Editorial Summary angle: concise, fresh vocabulary, completely restructured sentences.",
+]
+
+
 @celery_app.task(
     name="app.tasks.rewriter.run_article_pipeline",
     bind=True,
@@ -24,11 +33,23 @@ def run_article_pipeline(self, post_id: str, article_id: str) -> dict:
                 (post_id,),
             )
 
+        version = int(post.get("version") or 1)
+        angle = EDITORIAL_ANGLES[(version - 1) % len(EDITORIAL_ANGLES)]
+
         provider = get_rewrite_provider(post["ai_provider"])
-        system_prompt = (
+        base_prompt = (
             brand["rewrite_system_prompt"]
             if brand and brand.get("rewrite_system_prompt")
             else "Rewrite clearly, factually, and concisely for digital news social media."
+        )
+        system_prompt = (
+            f"{base_prompt}\n\n"
+            f"REWRITE ATTEMPT #{version} — MANDATORY FRESH REFRAME:\n"
+            f"- Editorial Angle: {angle}\n"
+            "- Completely rephrase EVERY single field (category_badge, poster_headline, poster_subheadline, "
+            "detailed_description, social_caption, and x_post_text) with fresh Malayalam vocabulary and new sentence structure.\n"
+            "- NEVER copy-paste sentences verbatim from the scraped source.\n"
+            "- ZERO mention of any original source, TV channel, newspaper, or website name."
         )
         copy = provider.rewrite(article["title"], article["body_text"], system_prompt)
 

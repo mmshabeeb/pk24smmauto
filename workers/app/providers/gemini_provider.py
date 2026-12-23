@@ -44,7 +44,10 @@ class GeminiRewriteProvider(RewriteProvider):
         resp = self.client.models.generate_content(
             model=self.model,
             contents=prompt,
-            config=types.GenerateContentConfig(response_mime_type="application/json"),
+            config=types.GenerateContentConfig(
+                response_mime_type="application/json",
+                temperature=0.85,
+            ),
         )
         data = _extract_json(resp.text or "{}")
         caption = str(data.get("social_caption", ""))
@@ -70,7 +73,10 @@ class GeminiRewriteProvider(RewriteProvider):
         resp = self.client.models.generate_content(
             model=self.model,
             contents=prompt,
-            config=types.GenerateContentConfig(response_mime_type="application/json"),
+            config=types.GenerateContentConfig(
+                response_mime_type="application/json",
+                temperature=0.85,
+            ),
         )
         data = _extract_json(resp.text or "{}")
         full_prompt = f"{data.get('full_prompt', headline)}. {NO_TEXT_CONSTRAINT}"

@@ -30,6 +30,19 @@ const publishSchema = z.object({
   platforms: z.array(z.enum(['instagram', 'facebook', 'x', 'threads'])).min(1),
 });
 
+function toBrowserSafeHeroUrl(bgUrl: unknown, origUrl: unknown): string | null {
+  const bg = bgUrl ? String(bgUrl) : '';
+  const orig = origUrl ? String(origUrl) : '';
+  const chosen = bg || orig;
+  if (!chosen) return null;
+  // Already on our own same-origin domain (/media/ or /api/) -> safe directly
+  if (chosen.startsWith('/') || chosen.includes('/media/') || chosen.includes('studio.primekerala24x7.com')) {
+    return chosen;
+  }
+  // External third-party image URL -> route through CORS-safe image proxy for Flutter Web!
+  return `/api/v1/image-proxy?url=${encodeURIComponent(chosen)}`;
+}
+
 export async function postsRoutes(app: FastifyInstance) {
   app.get('/api/v1/posts', { preHandler: [requireAuth] }, async (request) => {
     const qs = request.query as { status?: string; limit?: string };
@@ -54,9 +67,7 @@ export async function postsRoutes(app: FastifyInstance) {
     );
     const items = res.rows.map((row) => ({
       ...row,
-      hero_layer_url:
-        row.bg_image_url ||
-        (row.orig_media_url ? `/api/v1/image-proxy?url=${encodeURIComponent(String(row.orig_media_url))}` : null),
+      hero_layer_url: toBrowserSafeHeroUrl(row.bg_image_url, row.orig_media_url),
     }));
     return { items };
   });
@@ -76,9 +87,7 @@ export async function postsRoutes(app: FastifyInstance) {
     const row = res.rows[0];
     return {
       ...row,
-      hero_layer_url:
-        row.bg_image_url ||
-        (row.orig_media_url ? `/api/v1/image-proxy?url=${encodeURIComponent(String(row.orig_media_url))}` : null),
+      hero_layer_url: toBrowserSafeHeroUrl(row.bg_image_url, row.orig_media_url),
     };
   });
 

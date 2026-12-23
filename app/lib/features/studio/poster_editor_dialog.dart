@@ -203,14 +203,27 @@ class _PosterEditorDialogState extends State<PosterEditorDialog> {
   }
 
   void _initLayers(Map<String, dynamic>? saved) {
+    final len = _headlineCtrl.text.trim().length;
+    final defaultHeadlineSize = len > 78 ? 52.0 : (len > 56 ? 60.0 : (len > 40 ? 68.0 : 76.0));
+    final isCutout = (widget.post['image_prompt']?.toString() ?? '').contains('cutout');
     _layers = [
-      PosterLayer.fromDefaults('hero', 'Hero Image / Cutout', 0, 620, 1.0, saved, dMaxWidth: 1080, dRemoveBg: true),
+      PosterLayer.fromDefaults(
+        'hero',
+        'Hero Image / Cutout',
+        isCutout ? 360 : 0,
+        isCutout ? 650 : 650,
+        1.0,
+        saved,
+        dMaxWidth: isCutout ? 720 : 1080,
+        dRemoveBg: isCutout,
+        dBlendTop: !isCutout,
+      ),
       PosterLayer.fromDefaults('logo', 'PRIME KERALA 24x7 Logo', 52, 40, 1.0, saved),
       PosterLayer.fromDefaults('date', 'Date & Domain', 790, 52, 1.0, saved),
       PosterLayer.fromDefaults('kicker', 'Category Kicker', 60, 205, 1.0, saved, dFontSize: 36, dFontFamily: 'PK24Body'),
-      PosterLayer.fromDefaults('headline', 'Headline (Malayalam)', 60, 270, 1.0, saved, dFontSize: 64, dMaxWidth: 940, dFontFamily: 'PK24Headline'),
-      PosterLayer.fromDefaults('attrib', 'Attribution Line', 60, 620, 1.0, saved, dFontSize: 32, dFontFamily: 'PK24Body'),
-      PosterLayer.fromDefaults('subcard', 'Subheadline Box', 60, 700, 1.0, saved, dFontSize: 28, dMaxWidth: 540, dFontFamily: 'PK24Body'),
+      PosterLayer.fromDefaults('headline', 'Headline (Malayalam)', 60, 268, 1.0, saved, dFontSize: defaultHeadlineSize, dMaxWidth: 940, dFontFamily: 'PK24Headline'),
+      PosterLayer.fromDefaults('attrib', 'Attribution Line', 60, 558, 1.0, saved, dFontSize: 34, dFontFamily: 'PK24Body'),
+      PosterLayer.fromDefaults('subcard', 'Subheadline Box', 60, 628, 1.0, saved, dFontSize: 30, dMaxWidth: 540, dFontFamily: 'PK24Body'),
     ];
   }
 
@@ -327,15 +340,19 @@ class _PosterEditorDialogState extends State<PosterEditorDialog> {
           ),
         );
       case 'date':
+        final now = DateTime.now();
+        const months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+        final dd = now.day.toString().padLeft(2, '0');
+        final mm = months[now.month - 1];
         return Opacity(
           opacity: layer.opacity.clamp(0.1, 1.0),
-          child: const Column(
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('22 | DEC 2026', style: TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.w900)),
-              SizedBox(height: 6),
-              Text('primekerala24x7.com', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w600)),
+              Text('$dd | $mm ${now.year}', style: const TextStyle(color: Colors.white, fontSize: 34, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 6),
+              const Text('primekerala24x7.com', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w600)),
             ],
           ),
         );

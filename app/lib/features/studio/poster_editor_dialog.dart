@@ -438,332 +438,789 @@ class _PosterEditorDialogState extends State<PosterEditorDialog> {
 
   Widget _alignButton(String value, IconData icon, String tooltip) {
     final active = _selected.align == value;
-    return IconButton(
-      tooltip: tooltip,
-      icon: Icon(icon, size: 18),
-      style: IconButton.styleFrom(
-        backgroundColor: active ? const Color(0xFFE11D48) : const Color(0xFF1E293B),
-        foregroundColor: Colors.white,
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(6),
+        onTap: () => setState(() => _selected.align = value),
+        child: Container(
+          width: 34,
+          height: 34,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: active ? const Color(0xFFE11D48) : const Color(0xFF1E293B),
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(color: active ? const Color(0xFFF43F5E) : Colors.white12),
+          ),
+          child: Icon(icon, size: 17, color: Colors.white),
+        ),
       ),
-      onPressed: () => setState(() => _selected.align = value),
+    );
+  }
+
+  Widget _styleToggle(String label, bool active, TextStyle textStyle, VoidCallback onTap, String tooltip) {
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(6),
+        onTap: onTap,
+        child: Container(
+          width: 34,
+          height: 34,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: active ? const Color(0xFFE11D48) : const Color(0xFF1E293B),
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(color: active ? const Color(0xFFF43F5E) : Colors.white12),
+          ),
+          child: Text(label, style: textStyle.copyWith(color: Colors.white, fontSize: 14)),
+        ),
+      ),
+    );
+  }
+
+  IconData _layerIcon(String id) {
+    switch (id) {
+      case 'hero':
+        return Icons.image_outlined;
+      case 'logo':
+        return Icons.branding_watermark_outlined;
+      case 'date':
+        return Icons.calendar_today_outlined;
+      case 'kicker':
+        return Icons.label_outline;
+      case 'headline':
+        return Icons.title;
+      case 'attrib':
+        return Icons.short_text;
+      case 'subcard':
+        return Icons.subtitles_outlined;
+      default:
+        return Icons.layers_outlined;
+    }
+  }
+
+  Widget _sectionCard({required String title, Widget? trailing, required List<Widget> children}) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFF111B33),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: Colors.white10),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.7,
+                  color: Colors.white60,
+                ),
+              ),
+              const Spacer(),
+              if (trailing != null) trailing,
+            ],
+          ),
+          const SizedBox(height: 10),
+          ...children,
+        ],
+      ),
+    );
+  }
+
+  Widget _compactSlider({
+    required String label,
+    required String valueLabel,
+    required double min,
+    required double max,
+    required double value,
+    required ValueChanged<double> onChanged,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(label, style: const TextStyle(fontSize: 11, color: Colors.white70), overflow: TextOverflow.ellipsis),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+              decoration: BoxDecoration(
+                color: const Color(0xFF090F1D),
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: Text(valueLabel, style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: Colors.white)),
+            ),
+          ],
+        ),
+        SliderTheme(
+          data: SliderTheme.of(context).copyWith(
+            trackHeight: 3,
+            activeTrackColor: const Color(0xFFE11D48),
+            inactiveTrackColor: Colors.white12,
+            thumbColor: const Color(0xFFFDA4AF),
+            thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
+            overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
+          ),
+          child: Slider(
+            min: min,
+            max: max,
+            value: value.clamp(min, max),
+            onChanged: onChanged,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _compactSwitch({
+    required String title,
+    String? subtitle,
+    required bool value,
+    required ValueChanged<bool> onChanged,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                if (subtitle != null)
+                  Text(subtitle, style: const TextStyle(fontSize: 10, color: Colors.white54)),
+              ],
+            ),
+          ),
+          Transform.scale(
+            scale: 0.82,
+            child: Switch(
+              value: value,
+              activeColor: const Color(0xFFE11D48),
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              onChanged: onChanged,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    const viewScale = 0.44;
     final editCtrl = _controllerFor(_selected.id);
+    final screenSize = MediaQuery.of(context).size;
+    final dialogW = (screenSize.width - 36).clamp(900.0, 1260.0);
+    final dialogH = (screenSize.height - 36).clamp(580.0, 780.0);
+    final hasCrop = _selected.cropTop > 0 || _selected.cropBottom > 0 || _selected.cropLeft > 0 || _selected.cropRight > 0;
 
-    return Dialog(
-      backgroundColor: const Color(0xFF090F1D),
-      insetPadding: const EdgeInsets.all(14),
-      child: SizedBox(
-        width: 1180,
-        height: 730,
-        child: Column(
-          children: [
-            // Top bar
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-              decoration: const BoxDecoration(
-                color: Color(0xFF0F172A),
-                border: Border(bottom: BorderSide(color: Colors.white12)),
+    return PopScope(
+      canPop: false,
+      child: Dialog(
+        backgroundColor: const Color(0xFF090F1D),
+        insetPadding: const EdgeInsets.all(14),
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: const BorderSide(color: Colors.white12),
+        ),
+        child: SizedBox(
+          width: dialogW,
+          height: dialogH,
+          child: Column(
+            children: [
+              // Top bar with dedicated X close button on top-right
+              Container(
+                height: 54,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                decoration: const BoxDecoration(
+                  color: Color(0xFF0F172A),
+                  border: Border(bottom: BorderSide(color: Colors.white12)),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFE11D48).withOpacity(0.18),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: const Icon(Icons.layers, color: Color(0xFFE11D48), size: 18),
+                    ),
+                    const SizedBox(width: 10),
+                    const Text(
+                      'Poster Layer Editor',
+                      style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(width: 10),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: Colors.white10,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: const Text(
+                        '4:5 • 1080×1350',
+                        style: TextStyle(fontSize: 11, color: Colors.white70, fontWeight: FontWeight.w500),
+                      ),
+                    ),
+                    const Spacer(),
+                    OutlinedButton.icon(
+                      onPressed: () => setState(() => _initLayers(null)),
+                      icon: const Icon(Icons.restart_alt, size: 16),
+                      label: const Text('Reset Layout', style: TextStyle(fontSize: 12.5)),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.white70,
+                        side: const BorderSide(color: Colors.white24),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    FilledButton.icon(
+                      onPressed: _saving ? null : _save,
+                      icon: _saving
+                          ? const SizedBox(width: 15, height: 15, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                          : const Icon(Icons.check, size: 17),
+                      label: const Text('Save & Render Poster', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFF16A34A),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Container(
+                      width: 1,
+                      height: 24,
+                      color: Colors.white12,
+                    ),
+                    const SizedBox(width: 8),
+                    Tooltip(
+                      message: 'Close Editor',
+                      child: IconButton(
+                        onPressed: _saving ? null : () => Navigator.pop(context),
+                        icon: const Icon(Icons.close, size: 20),
+                        style: IconButton.styleFrom(
+                          foregroundColor: Colors.white70,
+                          hoverColor: const Color(0xFFE11D48).withOpacity(0.22),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-              child: Row(
-                children: [
-                  const Icon(Icons.layers, color: Color(0xFFE11D48)),
-                  const SizedBox(width: 10),
-                  const Text('Interactive Poster Layer Editor (4:5 • 1080×1350)', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                  const Spacer(),
-                  TextButton.icon(
-                    onPressed: () => setState(() => _initLayers(null)),
-                    icon: const Icon(Icons.restart_alt, size: 18),
-                    label: const Text('Reset Layout'),
-                  ),
-                  const SizedBox(width: 8),
-                  TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-                  const SizedBox(width: 8),
-                  FilledButton.icon(
-                    onPressed: _saving ? null : _save,
-                    icon: _saving
-                        ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                        : const Icon(Icons.check, size: 18),
-                    label: const Text('Save & Render Poster'),
-                    style: FilledButton.styleFrom(backgroundColor: const Color(0xFF16A34A)),
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: Row(
-                children: [
-                  // Left: Layers list
-                  SizedBox(
-                    width: 225,
-                    child: Container(
-                      color: const Color(0xFF0D1528),
-                      child: ListView(
-                        padding: const EdgeInsets.all(10),
+              Expanded(
+                child: Row(
+                  children: [
+                    // Left Panel: Layers stack
+                    Container(
+                      width: 235,
+                      decoration: const BoxDecoration(
+                        color: Color(0xFF0D1528),
+                        border: Border(right: BorderSide(color: Colors.white10)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          const Padding(
-                            padding: EdgeInsets.all(8),
-                            child: Text('LAYERS (click to edit)', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.white54)),
-                          ),
-                          ..._layers.reversed.map((l) {
-                            final isSel = l.id == _selectedId;
-                            return Card(
-                              color: isSel ? const Color(0xFF1E293B) : const Color(0xFF111B33),
-                              margin: const EdgeInsets.only(bottom: 6),
-                              child: ListTile(
-                                dense: true,
-                                title: Text(l.label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                                subtitle: Text('x:${l.x.round()}  y:${l.y.round()}  ${(l.scale * 100).round()}%', style: const TextStyle(fontSize: 10.5)),
-                                trailing: IconButton(
-                                  icon: Icon(l.visible ? Icons.visibility : Icons.visibility_off, size: 17),
-                                  onPressed: () => setState(() => l.visible = !l.visible),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
+                            child: Row(
+                              children: [
+                                const Text(
+                                  'LAYERS',
+                                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.8, color: Colors.white54),
                                 ),
-                                onTap: () => setState(() => _selectedId = l.id),
-                              ),
-                            );
-                          }),
+                                const SizedBox(width: 6),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white10,
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Text('${_layers.length}', style: const TextStyle(fontSize: 10, color: Colors.white70)),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Expanded(
+                            child: ListView(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              children: _layers.reversed.map((l) {
+                                final isSel = l.id == _selectedId;
+                                return Padding(
+                                  padding: const EdgeInsets.only(bottom: 6),
+                                  child: Material(
+                                    color: isSel ? const Color(0xFF1A2742) : const Color(0xFF111B33),
+                                    borderRadius: BorderRadius.circular(8),
+                                    clipBehavior: Clip.antiAlias,
+                                    child: InkWell(
+                                      onTap: () => setState(() => _selectedId = l.id),
+                                      child: Container(
+                                        decoration: BoxDecoration(
+                                          border: Border(
+                                            left: BorderSide(
+                                              color: isSel ? const Color(0xFFE11D48) : Colors.transparent,
+                                              width: 3,
+                                            ),
+                                          ),
+                                        ),
+                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                                        child: Row(
+                                          children: [
+                                            Icon(
+                                              _layerIcon(l.id),
+                                              size: 16,
+                                              color: isSel ? const Color(0xFFFDA4AF) : Colors.white54,
+                                            ),
+                                            const SizedBox(width: 9),
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment: CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    l.label,
+                                                    maxLines: 1,
+                                                    overflow: TextOverflow.ellipsis,
+                                                    style: TextStyle(
+                                                      fontSize: 12,
+                                                      fontWeight: isSel ? FontWeight.w700 : FontWeight.w500,
+                                                      color: l.visible ? Colors.white : Colors.white38,
+                                                    ),
+                                                  ),
+                                                  const SizedBox(height: 2),
+                                                  Text(
+                                                    'x:${l.x.round()}  y:${l.y.round()}  ${(l.scale * 100).round()}%',
+                                                    style: const TextStyle(fontSize: 10, color: Colors.white38),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                            IconButton(
+                                              constraints: const BoxConstraints.tightFor(width: 28, height: 28),
+                                              padding: EdgeInsets.zero,
+                                              tooltip: l.visible ? 'Hide layer' : 'Show layer',
+                                              icon: Icon(
+                                                l.visible ? Icons.visibility : Icons.visibility_off,
+                                                size: 16,
+                                                color: l.visible ? Colors.white70 : Colors.white30,
+                                              ),
+                                              onPressed: () => setState(() => l.visible = !l.visible),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              }).toList(),
+                            ),
+                          ),
                         ],
                       ),
                     ),
-                  ),
-                  // Center: Live draggable 1080x1350 canvas
-                  Expanded(
-                    child: Center(
+                    // Center Panel: Responsive live draggable 1080x1350 canvas
+                    Expanded(
                       child: Container(
-                        width: _canvasW * viewScale,
-                        height: _canvasH * viewScale,
-                        decoration: BoxDecoration(
-                          gradient: const RadialGradient(
-                            center: Alignment(-0.5, -0.7),
-                            radius: 1.2,
-                            colors: [Color(0xFF52090F), Color(0xFF2B0407), Color(0xFF0C0102)],
-                          ),
-                          border: Border.all(color: Colors.white24),
-                          boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 24)],
-                        ),
-                        clipBehavior: Clip.hardEdge,
-                        child: Stack(
-                          children: _layers.where((l) => l.visible).map((l) {
-                            final isSel = l.id == _selectedId;
-                            return Positioned(
-                              left: l.x * viewScale,
-                              top: l.y * viewScale,
-                              child: GestureDetector(
-                                onTap: () => setState(() => _selectedId = l.id),
-                                onPanUpdate: (d) {
-                                  setState(() {
-                                    _selectedId = l.id;
-                                    l.x += d.delta.dx / viewScale;
-                                    l.y += d.delta.dy / viewScale;
-                                  });
-                                },
-                                child: Container(
-                                  decoration: isSel
-                                      ? BoxDecoration(border: Border.all(color: Colors.cyanAccent, width: 2))
-                                      : null,
-                                  child: Transform.scale(
-                                    scale: viewScale * l.scale,
-                                    alignment: Alignment.topLeft,
-                                    child: _buildLayerContent(l),
+                        color: const Color(0xFF050811),
+                        padding: const EdgeInsets.all(18),
+                        child: LayoutBuilder(
+                          builder: (context, constraints) {
+                            final maxW = constraints.maxWidth;
+                            final maxH = (constraints.maxHeight - 30).clamp(240.0, 900.0);
+                            final viewScale = (maxW / _canvasW < maxH / _canvasH ? maxW / _canvasW : maxH / _canvasH).clamp(0.28, 0.56);
+                            return Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Container(
+                                  width: _canvasW * viewScale,
+                                  height: _canvasH * viewScale,
+                                  decoration: BoxDecoration(
+                                    gradient: const RadialGradient(
+                                      center: Alignment(-0.5, -0.7),
+                                      radius: 1.2,
+                                      colors: [Color(0xFF52090F), Color(0xFF2B0407), Color(0xFF0C0102)],
+                                    ),
+                                    border: Border.all(color: Colors.white24),
+                                    boxShadow: const [BoxShadow(color: Colors.black87, blurRadius: 32, spreadRadius: 2)],
+                                  ),
+                                  clipBehavior: Clip.hardEdge,
+                                  child: Stack(
+                                    children: _layers.where((l) => l.visible).map((l) {
+                                      final isSel = l.id == _selectedId;
+                                      return Positioned(
+                                        left: l.x * viewScale,
+                                        top: l.y * viewScale,
+                                        child: GestureDetector(
+                                          onTap: () => setState(() => _selectedId = l.id),
+                                          onPanUpdate: (d) {
+                                            setState(() {
+                                              _selectedId = l.id;
+                                              l.x += d.delta.dx / viewScale;
+                                              l.y += d.delta.dy / viewScale;
+                                            });
+                                          },
+                                          child: Container(
+                                            decoration: isSel
+                                                ? BoxDecoration(border: Border.all(color: Colors.cyanAccent, width: 2))
+                                                : null,
+                                            child: Transform.scale(
+                                              scale: viewScale * l.scale,
+                                              alignment: Alignment.topLeft,
+                                              child: _buildLayerContent(l),
+                                            ),
+                                          ),
+                                        ),
+                                      );
+                                    }).toList(),
                                   ),
                                 ),
-                              ),
+                                const SizedBox(height: 10),
+                                const Text(
+                                  'Click a layer to select  •  Drag directly on canvas to reposition',
+                                  style: TextStyle(fontSize: 11, color: Colors.white38),
+                                ),
+                              ],
                             );
-                          }).toList(),
+                          },
                         ),
                       ),
                     ),
-                  ),
-                  // Right: Full Inspector Panel
-                  SizedBox(
-                    width: 320,
-                    child: Container(
-                      color: const Color(0xFF0D1528),
-                      child: SingleChildScrollView(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Text(_selected.label, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
-                            const SizedBox(height: 12),
-
-                            // Direct Text Editing Box
-                            if (editCtrl != null) ...[
-                              TextField(
-                                controller: editCtrl,
-                                maxLines: _selected.id == 'headline' || _selected.id == 'subcard' ? 3 : 1,
-                                onChanged: (_) => setState(() {}),
-                                decoration: const InputDecoration(
-                                  labelText: 'Edit Text',
-                                  isDense: true,
-                                ),
-                              ),
-                              const SizedBox(height: 12),
-                            ],
-
-                            // Font Family, Bold, Italic & Alignment Controls for Text Layers
-                            if (_selected.isTextLayer) ...[
-                              DropdownButtonFormField<String>(
-                                value: _selected.fontFamily,
-                                isDense: true,
-                                decoration: const InputDecoration(
-                                  labelText: 'Prime Kerala Sans Font',
-                                  contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                                ),
-                                items: const [
-                                  DropdownMenuItem(value: 'PK24Headline', child: Text('Headline')),
-                                  DropdownMenuItem(value: 'PK24HeadlineWide', child: Text('Headline Wide')),
-                                  DropdownMenuItem(value: 'PK24Body', child: Text('Bold')),
-                                  DropdownMenuItem(value: 'PK24Regular', child: Text('Regular')),
-                                ],
-                                onChanged: (v) => setState(() => _selected.fontFamily = v ?? 'PK24Headline'),
-                              ),
-                              const SizedBox(height: 10),
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: OutlinedButton(
-                                      style: OutlinedButton.styleFrom(
-                                        backgroundColor: _selected.bold ? const Color(0xFFE11D48) : const Color(0xFF1E293B),
-                                        foregroundColor: Colors.white,
-                                      ),
-                                      onPressed: () => setState(() => _selected.bold = !_selected.bold),
-                                      child: const Text('B', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
-                                    ),
+                    // Right Panel: Grouped, scannable Inspector
+                    Container(
+                      width: 345,
+                      decoration: const BoxDecoration(
+                        color: Color(0xFF0D1528),
+                        border: Border(left: BorderSide(color: Colors.white10)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          // Selected layer header with quick Visibility toggle
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                            decoration: const BoxDecoration(
+                              color: Color(0xFF111B33),
+                              border: Border(bottom: BorderSide(color: Colors.white10)),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(_layerIcon(_selected.id), size: 17, color: const Color(0xFFFDA4AF)),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    _selected.label,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold),
                                   ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: OutlinedButton(
-                                      style: OutlinedButton.styleFrom(
-                                        backgroundColor: _selected.italic ? const Color(0xFFE11D48) : const Color(0xFF1E293B),
-                                        foregroundColor: Colors.white,
-                                      ),
-                                      onPressed: () => setState(() => _selected.italic = !_selected.italic),
-                                      child: const Text('I', style: TextStyle(fontStyle: FontStyle.italic, fontWeight: FontWeight.bold, fontSize: 15)),
-                                    ),
+                                ),
+                                const Text('Show', style: TextStyle(fontSize: 11, color: Colors.white54)),
+                                const SizedBox(width: 4),
+                                Transform.scale(
+                                  scale: 0.78,
+                                  child: Switch(
+                                    value: _selected.visible,
+                                    activeColor: const Color(0xFFE11D48),
+                                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                    onChanged: (v) => setState(() => _selected.visible = v),
                                   ),
-                                ],
-                              ),
-                              const SizedBox(height: 8),
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                ),
+                              ],
+                            ),
+                          ),
+                          Expanded(
+                            child: SingleChildScrollView(
+                              padding: const EdgeInsets.all(12),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
-                                  _alignButton('left', Icons.format_align_left, 'Align Left'),
-                                  _alignButton('center', Icons.format_align_center, 'Align Center'),
-                                  _alignButton('right', Icons.format_align_right, 'Align Right'),
-                                  _alignButton('justify', Icons.format_align_justify, 'Justify'),
+                                  // Text Content & Typography Card
+                                  if (editCtrl != null || _selected.isTextLayer)
+                                    _sectionCard(
+                                      title: 'TEXT & TYPOGRAPHY',
+                                      children: [
+                                        if (editCtrl != null) ...[
+                                          TextField(
+                                            controller: editCtrl,
+                                            maxLines: _selected.id == 'headline' || _selected.id == 'subcard' ? 3 : 1,
+                                            onChanged: (_) => setState(() {}),
+                                            style: const TextStyle(fontSize: 13),
+                                            decoration: const InputDecoration(
+                                              labelText: 'Content',
+                                              isDense: true,
+                                              contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                                            ),
+                                          ),
+                                          const SizedBox(height: 10),
+                                        ],
+                                        if (_selected.isTextLayer) ...[
+                                          DropdownButtonFormField<String>(
+                                            value: _selected.fontFamily,
+                                            isDense: true,
+                                            decoration: const InputDecoration(
+                                              labelText: 'Prime Kerala Sans Font',
+                                              contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                            ),
+                                            items: const [
+                                              DropdownMenuItem(value: 'PK24Headline', child: Text('Headline')),
+                                              DropdownMenuItem(value: 'PK24HeadlineWide', child: Text('Headline Wide')),
+                                              DropdownMenuItem(value: 'PK24Body', child: Text('Bold')),
+                                              DropdownMenuItem(value: 'PK24Regular', child: Text('Regular')),
+                                            ],
+                                            onChanged: (v) => setState(() => _selected.fontFamily = v ?? 'PK24Headline'),
+                                          ),
+                                          const SizedBox(height: 10),
+                                          Row(
+                                            children: [
+                                              _styleToggle(
+                                                'B',
+                                                _selected.bold,
+                                                const TextStyle(fontWeight: FontWeight.w900),
+                                                () => setState(() => _selected.bold = !_selected.bold),
+                                                'Bold',
+                                              ),
+                                              const SizedBox(width: 6),
+                                              _styleToggle(
+                                                'I',
+                                                _selected.italic,
+                                                const TextStyle(fontStyle: FontStyle.italic, fontWeight: FontWeight.bold),
+                                                () => setState(() => _selected.italic = !_selected.italic),
+                                                'Italic',
+                                              ),
+                                              const Spacer(),
+                                              _alignButton('left', Icons.format_align_left, 'Align Left'),
+                                              const SizedBox(width: 4),
+                                              _alignButton('center', Icons.format_align_center, 'Align Center'),
+                                              const SizedBox(width: 4),
+                                              _alignButton('right', Icons.format_align_right, 'Align Right'),
+                                              const SizedBox(width: 4),
+                                              _alignButton('justify', Icons.format_align_justify, 'Justify'),
+                                            ],
+                                          ),
+                                          if (_selected.fontSize != null || _selected.maxWidth != null) ...[
+                                            const SizedBox(height: 10),
+                                            Row(
+                                              children: [
+                                                if (_selected.fontSize != null)
+                                                  Expanded(
+                                                    child: _compactSlider(
+                                                      label: 'Font Size',
+                                                      valueLabel: '${_selected.fontSize!.round()} px',
+                                                      min: 18,
+                                                      max: 110,
+                                                      value: _selected.fontSize!,
+                                                      onChanged: (v) => setState(() => _selected.fontSize = v),
+                                                    ),
+                                                  ),
+                                                if (_selected.fontSize != null && _selected.maxWidth != null) const SizedBox(width: 10),
+                                                if (_selected.maxWidth != null)
+                                                  Expanded(
+                                                    child: _compactSlider(
+                                                      label: 'Box Width',
+                                                      valueLabel: '${_selected.maxWidth!.round()} px',
+                                                      min: 220,
+                                                      max: 1080,
+                                                      value: _selected.maxWidth!,
+                                                      onChanged: (v) => setState(() => _selected.maxWidth = v),
+                                                    ),
+                                                  ),
+                                              ],
+                                            ),
+                                          ],
+                                        ],
+                                      ],
+                                    ),
+
+                                  // Transform Card (2-column compact sliders)
+                                  _sectionCard(
+                                    title: 'TRANSFORM & OPACITY',
+                                    children: [
+                                      Row(
+                                        children: [
+                                          Expanded(
+                                            child: _compactSlider(
+                                              label: 'Position X',
+                                              valueLabel: '${_selected.x.round()} px',
+                                              min: -300,
+                                              max: 1080,
+                                              value: _selected.x,
+                                              onChanged: (v) => setState(() => _selected.x = v),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 10),
+                                          Expanded(
+                                            child: _compactSlider(
+                                              label: 'Position Y',
+                                              valueLabel: '${_selected.y.round()} px',
+                                              min: -200,
+                                              max: 1350,
+                                              value: _selected.y,
+                                              onChanged: (v) => setState(() => _selected.y = v),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Row(
+                                        children: [
+                                          Expanded(
+                                            child: _compactSlider(
+                                              label: 'Scale',
+                                              valueLabel: '${(_selected.scale * 100).round()}%',
+                                              min: 0.35,
+                                              max: 2.2,
+                                              value: _selected.scale,
+                                              onChanged: (v) => setState(() => _selected.scale = v),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 10),
+                                          Expanded(
+                                            child: _compactSlider(
+                                              label: 'Opacity',
+                                              valueLabel: '${(_selected.opacity * 100).round()}%',
+                                              min: 0.1,
+                                              max: 1.0,
+                                              value: _selected.opacity,
+                                              onChanged: (v) => setState(() => _selected.opacity = v),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      if (!_selected.isTextLayer && _selected.maxWidth != null) ...[
+                                        const SizedBox(height: 4),
+                                        _compactSlider(
+                                          label: 'Image Width',
+                                          valueLabel: '${_selected.maxWidth!.round()} px',
+                                          min: 220,
+                                          max: 1080,
+                                          value: _selected.maxWidth!,
+                                          onChanged: (v) => setState(() => _selected.maxWidth = v),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+
+                                  // Image Crop Card (2x2 grid)
+                                  if (_selected.id == 'hero') ...[
+                                    _sectionCard(
+                                      title: 'IMAGE CROP (%)',
+                                      trailing: hasCrop
+                                          ? InkWell(
+                                              onTap: () => setState(() {
+                                                _selected.cropTop = 0;
+                                                _selected.cropBottom = 0;
+                                                _selected.cropLeft = 0;
+                                                _selected.cropRight = 0;
+                                              }),
+                                              child: const Text(
+                                                'Reset Crop',
+                                                style: TextStyle(fontSize: 10.5, color: Color(0xFFFDA4AF), fontWeight: FontWeight.w600),
+                                              ),
+                                            )
+                                          : null,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              child: _compactSlider(
+                                                label: 'Top',
+                                                valueLabel: '${_selected.cropTop.round()}%',
+                                                min: 0,
+                                                max: 45,
+                                                value: _selected.cropTop,
+                                                onChanged: (v) => setState(() => _selected.cropTop = v),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 10),
+                                            Expanded(
+                                              child: _compactSlider(
+                                                label: 'Bottom',
+                                                valueLabel: '${_selected.cropBottom.round()}%',
+                                                min: 0,
+                                                max: 45,
+                                                value: _selected.cropBottom,
+                                                onChanged: (v) => setState(() => _selected.cropBottom = v),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              child: _compactSlider(
+                                                label: 'Left',
+                                                valueLabel: '${_selected.cropLeft.round()}%',
+                                                min: 0,
+                                                max: 45,
+                                                value: _selected.cropLeft,
+                                                onChanged: (v) => setState(() => _selected.cropLeft = v),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 10),
+                                            Expanded(
+                                              child: _compactSlider(
+                                                label: 'Right',
+                                                valueLabel: '${_selected.cropRight.round()}%',
+                                                min: 0,
+                                                max: 45,
+                                                value: _selected.cropRight,
+                                                onChanged: (v) => setState(() => _selected.cropRight = v),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ],
+                                    ),
+
+                                    // Image Effects Card
+                                    _sectionCard(
+                                      title: 'IMAGE EFFECTS',
+                                      children: [
+                                        _compactSwitch(
+                                          title: 'Remove BG (Cutout)',
+                                          subtitle: 'Off by default • best for portraits',
+                                          value: _selected.removeBg,
+                                          onChanged: (v) => setState(() => _selected.removeBg = v),
+                                        ),
+                                        const Divider(height: 8, color: Colors.white10),
+                                        _compactSwitch(
+                                          title: 'Blend Top Edge',
+                                          subtitle: 'Fade top smoothly into poster backdrop',
+                                          value: _selected.blendTop,
+                                          onChanged: (v) => setState(() => _selected.blendTop = v),
+                                        ),
+                                        const Divider(height: 8, color: Colors.white10),
+                                        _compactSwitch(
+                                          title: 'Blend Bottom Edge',
+                                          subtitle: 'Fade bottom smoothly into poster backdrop',
+                                          value: _selected.blendBottom,
+                                          onChanged: (v) => setState(() => _selected.blendBottom = v),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
                                 ],
                               ),
-                              const Divider(height: 20, color: Colors.white12),
-                            ],
-
-                            // Position, Scale & Opacity
-                            Text('Position X: ${_selected.x.round()} px', style: const TextStyle(fontSize: 12)),
-                            Slider(
-                              min: -300,
-                              max: 1080,
-                              value: _selected.x.clamp(-300, 1080),
-                              onChanged: (v) => setState(() => _selected.x = v),
                             ),
-                            Text('Position Y: ${_selected.y.round()} px', style: const TextStyle(fontSize: 12)),
-                            Slider(
-                              min: -200,
-                              max: 1350,
-                              value: _selected.y.clamp(-200, 1350),
-                              onChanged: (v) => setState(() => _selected.y = v),
-                            ),
-                            Text('Scale / Size: ${(_selected.scale * 100).round()}%', style: const TextStyle(fontSize: 12)),
-                            Slider(
-                              min: 0.35,
-                              max: 2.2,
-                              value: _selected.scale.clamp(0.35, 2.2),
-                              onChanged: (v) => setState(() => _selected.scale = v),
-                            ),
-                            if (_selected.fontSize != null) ...[
-                              Text('Font Size: ${_selected.fontSize!.round()} px', style: const TextStyle(fontSize: 12)),
-                              Slider(
-                                min: 18,
-                                max: 110,
-                                value: _selected.fontSize!.clamp(18, 110),
-                                onChanged: (v) => setState(() => _selected.fontSize = v),
-                              ),
-                            ],
-                            if (_selected.maxWidth != null) ...[
-                              Text('Box Width: ${_selected.maxWidth!.round()} px', style: const TextStyle(fontSize: 12)),
-                              Slider(
-                                min: 220,
-                                max: 1080,
-                                value: _selected.maxWidth!.clamp(220, 1080),
-                                onChanged: (v) => setState(() => _selected.maxWidth = v),
-                              ),
-                            ],
-                            Text('Opacity: ${(_selected.opacity * 100).round()}%', style: const TextStyle(fontSize: 12)),
-                            Slider(
-                              min: 0.1,
-                              max: 1.0,
-                              value: _selected.opacity.clamp(0.1, 1.0),
-                              onChanged: (v) => setState(() => _selected.opacity = v),
-                            ),
-
-                            // Image Effects + Crop Sliders
-                            if (_selected.id == 'hero') ...[
-                              const Divider(height: 20, color: Colors.white12),
-                              const Text('IMAGE CROP (%)', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Colors.white54)),
-                              const SizedBox(height: 6),
-                              Text('Crop Top: ${_selected.cropTop.round()}%', style: const TextStyle(fontSize: 11.5)),
-                              Slider(min: 0, max: 45, value: _selected.cropTop.clamp(0, 45), onChanged: (v) => setState(() => _selected.cropTop = v)),
-                              Text('Crop Bottom: ${_selected.cropBottom.round()}%', style: const TextStyle(fontSize: 11.5)),
-                              Slider(min: 0, max: 45, value: _selected.cropBottom.clamp(0, 45), onChanged: (v) => setState(() => _selected.cropBottom = v)),
-                              Text('Crop Left: ${_selected.cropLeft.round()}%', style: const TextStyle(fontSize: 11.5)),
-                              Slider(min: 0, max: 45, value: _selected.cropLeft.clamp(0, 45), onChanged: (v) => setState(() => _selected.cropLeft = v)),
-                              Text('Crop Right: ${_selected.cropRight.round()}%', style: const TextStyle(fontSize: 11.5)),
-                              Slider(min: 0, max: 45, value: _selected.cropRight.clamp(0, 45), onChanged: (v) => setState(() => _selected.cropRight = v)),
-                              const Divider(height: 16, color: Colors.white12),
-                              const Text('IMAGE EFFECTS', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Colors.white54)),
-                              SwitchListTile(
-                                dense: true,
-                                contentPadding: EdgeInsets.zero,
-                                title: const Text('Remove BG (Cutout)', style: TextStyle(fontSize: 12.5)),
-                                value: _selected.removeBg,
-                                onChanged: (v) => setState(() => _selected.removeBg = v),
-                              ),
-                              SwitchListTile(
-                                dense: true,
-                                contentPadding: EdgeInsets.zero,
-                                title: const Text('Blend Top Edge', style: TextStyle(fontSize: 12.5)),
-                                value: _selected.blendTop,
-                                onChanged: (v) => setState(() => _selected.blendTop = v),
-                              ),
-                              SwitchListTile(
-                                dense: true,
-                                contentPadding: EdgeInsets.zero,
-                                title: const Text('Blend Bottom Edge', style: TextStyle(fontSize: 12.5)),
-                                value: _selected.blendBottom,
-                                onChanged: (v) => setState(() => _selected.blendBottom = v),
-                              ),
-                            ],
-
-                            const Divider(height: 16, color: Colors.white12),
-                            SwitchListTile(
-                              dense: true,
-                              contentPadding: EdgeInsets.zero,
-                              title: const Text('Visible', style: TextStyle(fontSize: 13)),
-                              value: _selected.visible,
-                              onChanged: (v) => setState(() => _selected.visible = v),
-                            ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

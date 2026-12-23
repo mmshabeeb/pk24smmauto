@@ -345,6 +345,7 @@ class _StudioScreenState extends State<StudioScreen> {
     final post = _selected!;
     await showDialog<void>(
       context: context,
+      barrierDismissible: false,
       builder: (_) => PosterEditorDialog(
         post: post,
         kicker: _badgeCtrl.text.trim(),

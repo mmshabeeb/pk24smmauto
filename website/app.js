@@ -207,23 +207,31 @@
     }
   }
 
+  let reelsMuted = false;
+  let reelsObserver = null;
+  let activeReelIndex = 0;
+
   function renderShorts(items) {
     const section = document.getElementById('shortsSection');
     const grid = document.getElementById('shortsGrid');
     if (!section || !grid || !Array.isArray(items) || !items.length) return;
     section.classList.remove('hidden');
     grid.innerHTML = items
-      .slice(0, 8)
-      .map((s) => {
+      .map((s, idx) => {
         const thumb = safeUrl(s.videoThumbnail);
         const title = s.titleMl || s.titleEn || 'Video Short';
+        const isFeatured = idx === 0;
         return `
-          <div class="short-card" data-video="${esc(safeUrl(s.videoUrl))}" data-title="${esc(title)}">
+          <div class="short-card ${isFeatured ? 'featured' : ''}" data-index="${idx}">
             ${thumb ? `<img src="${esc(thumb)}" alt="${esc(title)}" loading="lazy" onerror="this.style.display='none'" />` : ''}
+            <span class="short-reel-pill">
+              <span class="live-dot"></span>
+              ${isFeatured ? 'FEATURED REEL' : 'REEL'}
+            </span>
             <div class="short-play">▶</div>
             <div class="short-overlay">
               <div class="short-title">${esc(title)}</div>
-              <div class="short-meta">${esc(s.channel || 'PK24')} • ${esc(s.views || '')}</div>
+              <div class="short-meta">${esc(s.channel || 'PK24')} • ${esc(s.views || '0')} ${isFeatured ? '• Tap to swipe ↑' : ''}</div>
             </div>
           </div>
         `;
@@ -232,10 +240,148 @@
 
     grid.querySelectorAll('.short-card').forEach((card) => {
       card.addEventListener('click', () => {
-        const url = card.dataset.video;
-        if (url) openVideoModal(url, card.dataset.title || 'Video Short');
+        const idx = Number(card.dataset.index || '0');
+        openReelsViewer(idx);
       });
     });
+  }
+
+  function openReelsViewer(startIndex = 0) {
+    const viewer = document.getElementById('reelsViewer');
+    const feed = document.getElementById('reelsFeed');
+    if (!viewer || !feed || !allShorts.length) return;
+
+    activeReelIndex = Math.max(0, Math.min(startIndex, allShorts.length - 1));
+    feed.innerHTML = allShorts
+      .map((s, idx) => {
+        const vUrl = safeUrl(s.videoUrl);
+        const poster = safeUrl(s.videoThumbnail);
+        const title = s.titleMl || s.titleEn || 'PK24 Reel';
+        const likes = s.likes || '1.2K';
+        return `
+          <div class="reel-slide" data-ridx="${idx}">
+            <video class="reel-video" src="${esc(vUrl)}" ${poster ? `poster="${esc(poster)}"` : ''} loop playsinline webkit-playsinline preload="metadata" ${reelsMuted ? 'muted' : ''}></video>
+            <div class="reel-tap-layer" data-tap="${idx}"></div>
+            <div class="reel-pause-indicator">❚❚</div>
+            <div class="reel-bottom-gradient"></div>
+            <div class="reel-info">
+              <span class="reel-channel">● ${esc(s.channel || 'Prime Kerala 24x7')}</span>
+              <div class="reel-title">${esc(title)}</div>
+              <div class="short-meta">${esc(s.category || 'News')} • ${esc(s.views || '0')} views</div>
+              ${idx < allShorts.length - 1 ? '<div class="reel-swipe-hint">Swipe up for next reel ↑</div>' : ''}
+            </div>
+            <div class="reel-actions">
+              <button class="reel-action-btn" data-like="${idx}" type="button" aria-label="Like">
+                <span class="reel-action-circle">♥</span>
+                <span>${esc(likes)}</span>
+              </button>
+              <button class="reel-action-btn" data-share="${idx}" type="button" aria-label="Share">
+                <span class="reel-action-circle">↗</span>
+                <span>Share</span>
+              </button>
+              ${idx > 0 ? `<button class="reel-action-btn" data-jump="${idx - 1}" type="button" aria-label="Previous reel"><span class="reel-action-circle">↑</span></button>` : ''}
+              ${idx < allShorts.length - 1 ? `<button class="reel-action-btn" data-jump="${idx + 1}" type="button" aria-label="Next reel"><span class="reel-action-circle">↓</span></button>` : ''}
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+
+    viewer.classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+
+    // Jump directly to clicked reel
+    const slides = Array.from(feed.querySelectorAll('.reel-slide'));
+    slides[activeReelIndex]?.scrollIntoView({ behavior: 'auto' });
+
+    // Autoplay ONLY the currently snapped reel
+    if (reelsObserver) reelsObserver.disconnect();
+    reelsObserver = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          const slide = entry.target;
+          const video = slide.querySelector('video');
+          if (!video) return;
+          if (entry.isIntersecting && entry.intersectionRatio >= 0.65) {
+            activeReelIndex = Number(slide.dataset.ridx || '0');
+            video.muted = reelsMuted;
+            slide.classList.remove('paused');
+            video.play().catch(() => {
+              // Autoplay fallback: mute and retry
+              video.muted = true;
+              reelsMuted = true;
+              const mb = document.getElementById('reelsMuteBtn');
+              if (mb) mb.textContent = '🔇';
+              video.play().catch(() => {});
+            });
+          } else {
+            video.pause();
+          }
+        });
+      },
+      { root: feed, threshold: [0.65] }
+    );
+    slides.forEach((s) => reelsObserver.observe(s));
+
+    // Tap to play/pause
+    feed.querySelectorAll('.reel-tap-layer').forEach((tap) => {
+      tap.addEventListener('click', () => {
+        const slide = tap.closest('.reel-slide');
+        const video = slide?.querySelector('video');
+        if (!video) return;
+        if (video.paused) {
+          video.play().catch(() => {});
+          slide.classList.remove('paused');
+        } else {
+          video.pause();
+          slide.classList.add('paused');
+        }
+      });
+    });
+
+    // Like toggle
+    feed.querySelectorAll('[data-like]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        btn.classList.toggle('liked');
+      });
+    });
+
+    // Share reel
+    feed.querySelectorAll('[data-share]').forEach((btn) => {
+      btn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        const s = allShorts[Number(btn.dataset.share || '0')];
+        const text = `${s?.titleMl || s?.titleEn || 'PK24 Reel'} — ${window.location.href}`;
+        if (navigator.share) {
+          try { await navigator.share({ title: 'Prime Kerala 24x7', text, url: window.location.href }); return; } catch {}
+        }
+        window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+      });
+    });
+
+    // Arrow jump buttons
+    feed.querySelectorAll('[data-jump]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const targetIdx = Number(btn.dataset.jump || '0');
+        slides[targetIdx]?.scrollIntoView({ behavior: 'smooth' });
+      });
+    });
+  }
+
+  function closeReelsViewer() {
+    const viewer = document.getElementById('reelsViewer');
+    const feed = document.getElementById('reelsFeed');
+    if (reelsObserver) {
+      reelsObserver.disconnect();
+      reelsObserver = null;
+    }
+    if (feed) {
+      feed.querySelectorAll('video').forEach((v) => v.pause());
+    }
+    viewer?.classList.add('hidden');
+    document.body.style.overflow = '';
   }
 
   function openArticleModal(article) {
@@ -385,12 +531,7 @@
 
   function closeModals() {
     document.getElementById('articleModal')?.classList.add('hidden');
-    const videoModal = document.getElementById('videoModal');
-    if (videoModal) {
-      videoModal.classList.add('hidden');
-      const v = videoModal.querySelector('video');
-      if (v) v.pause();
-    }
+    closeReelsViewer();
     closeSheet();
     document.body.style.overflow = '';
   }
@@ -420,12 +561,26 @@
 
     document.getElementById('modalClose')?.addEventListener('click', closeModals);
     document.getElementById('modalBackdrop')?.addEventListener('click', closeModals);
-    document.getElementById('videoClose')?.addEventListener('click', closeModals);
-    document.getElementById('videoBackdrop')?.addEventListener('click', closeModals);
+    document.getElementById('reelsCloseBtn')?.addEventListener('click', closeReelsViewer);
+    document.getElementById('reelsMuteBtn')?.addEventListener('click', () => {
+      reelsMuted = !reelsMuted;
+      const mb = document.getElementById('reelsMuteBtn');
+      if (mb) mb.textContent = reelsMuted ? '🔇' : '🔊';
+      document.querySelectorAll('#reelsFeed video').forEach((v) => { v.muted = reelsMuted; });
+    });
     document.getElementById('sheetClose')?.addEventListener('click', closeSheet);
     document.getElementById('sheetBackdrop')?.addEventListener('click', closeSheet);
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') closeModals();
+      const viewer = document.getElementById('reelsViewer');
+      if (viewer && !viewer.classList.contains('hidden')) {
+        const slides = Array.from(document.querySelectorAll('#reelsFeed .reel-slide'));
+        if (e.key === 'ArrowDown' && activeReelIndex < slides.length - 1) {
+          slides[activeReelIndex + 1].scrollIntoView({ behavior: 'smooth' });
+        } else if (e.key === 'ArrowUp' && activeReelIndex > 0) {
+          slides[activeReelIndex - 1].scrollIntoView({ behavior: 'smooth' });
+        }
+      }
     });
 
     // Mobile slide tabs: News (default) | Videos

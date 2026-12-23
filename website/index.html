@@ -135,13 +135,17 @@
     </div>
   </div>
 
-  <!-- Video Short Player Modal -->
-  <div id="videoModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Video player">
-    <div class="modal-backdrop" id="videoBackdrop"></div>
-    <div class="modal-dialog video-dialog">
-      <button id="videoClose" class="modal-close" aria-label="Close video">✕</button>
-      <div id="videoBody" class="video-body"></div>
+  <!-- Full-Screen Instagram-Style Vertical Swipe Reels Viewer -->
+  <div id="reelsViewer" class="reels-viewer hidden" role="dialog" aria-modal="true" aria-label="Reels player">
+    <div class="reels-topbar">
+      <span class="reels-brand">
+        <span class="live-dot"></span>
+        PK24 Reels
+      </span>
+      <button id="reelsMuteBtn" class="reels-icon-btn" aria-label="Toggle sound" title="Mute / Unmute">🔊</button>
+      <button id="reelsCloseBtn" class="reels-icon-btn" aria-label="Close reels" title="Close">✕</button>
     </div>
+    <div id="reelsFeed" class="reels-feed"></div>
   </div>
 
   <!-- Mobile Bottom Sheet (Categories / Notifications / Profile) -->

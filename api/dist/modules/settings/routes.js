@@ -120,8 +120,27 @@ export async function settingsRoutes(app) {
     });
     app.delete('/api/v1/settings/social-accounts/:id', { preHandler: [requireAdmin] }, async (request, reply) => {
         const { id } = request.params;
-        await query(`DELETE FROM social_accounts WHERE id = $1`, [id]);
-        return reply.send({ deleted: true, id });
+        try {
+            const res = await query(`DELETE FROM social_accounts WHERE id = $1 RETURNING id`, [id]);
+            if (res.rowCount === 0)
+                return reply.code(404).send({ error: 'Social account not found' });
+            return reply.send({ deleted: true, id });
+        }
+        catch (err) {
+            return reply.code(500).send({ error: err instanceof Error ? err.message : 'Failed to disconnect account' });
+        }
+    });
+    app.post('/api/v1/settings/social-accounts/:id/delete', { preHandler: [requireAdmin] }, async (request, reply) => {
+        const { id } = request.params;
+        try {
+            const res = await query(`DELETE FROM social_accounts WHERE id = $1 RETURNING id`, [id]);
+            if (res.rowCount === 0)
+                return reply.code(404).send({ error: 'Social account not found' });
+            return reply.send({ deleted: true, id });
+        }
+        catch (err) {
+            return reply.code(500).send({ error: err instanceof Error ? err.message : 'Failed to disconnect account' });
+        }
     });
 }
 //# sourceMappingURL=routes.js.map

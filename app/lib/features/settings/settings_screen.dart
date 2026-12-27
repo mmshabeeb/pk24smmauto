@@ -226,8 +226,32 @@ class _SettingsScreenState extends State<SettingsScreen> {
       okLabel: 'Disconnect',
     );
     if (!ok) return;
-    await ApiClient.instance.deleteJson('/api/v1/settings/social-accounts/$id');
-    await _loadAll();
+    try {
+      try {
+        await ApiClient.instance.deleteJson('/api/v1/settings/social-accounts/$id');
+      } catch (_) {
+        await ApiClient.instance.postJson('/api/v1/settings/social-accounts/$id/delete', {});
+      }
+      await _loadAll();
+      if (mounted) {
+        await showAppPopup(
+          context,
+          title: 'Account Disconnected',
+          message: 'The social account has been removed from PK24 Studio.',
+          okLabel: 'OK',
+          cancelLabel: 'Close',
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        await showAppPopup(
+          context,
+          title: 'Disconnect Failed',
+          message: '$e',
+          isError: true,
+        );
+      }
+    }
   }
 
   Future<void> _addSourceDialog() async {

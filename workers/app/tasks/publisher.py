@@ -6,6 +6,11 @@ from app.crypto import decrypt_secret
 from app.db import get_conn
 
 
+def _raise_with_body(resp: httpx.Response, label: str) -> None:
+    if resp.status_code >= 400:
+        raise RuntimeError(f"{label} HTTP {resp.status_code}: {resp.text[:500]}")
+
+
 def _publish_meta_instagram(account_id: str, token: str, image_url: str, caption: str) -> tuple[str, str]:
     base = f"https://graph.facebook.com/{settings.meta_graph_version}"
     c_resp = httpx.post(
@@ -13,7 +18,7 @@ def _publish_meta_instagram(account_id: str, token: str, image_url: str, caption
         data={"image_url": image_url, "caption": caption, "access_token": token},
         timeout=30.0,
     )
-    c_resp.raise_for_status()
+    _raise_with_body(c_resp, "Instagram media create")
     creation_id = c_resp.json()["id"]
 
     p_resp = httpx.post(
@@ -21,19 +26,41 @@ def _publish_meta_instagram(account_id: str, token: str, image_url: str, caption
         data={"creation_id": creation_id, "access_token": token},
         timeout=30.0,
     )
-    p_resp.raise_for_status()
+    _raise_with_body(p_resp, "Instagram media publish")
     remote_id = p_resp.json()["id"]
     return remote_id, f"https://www.instagram.com/p/{remote_id}/"
 
 
 def _publish_meta_facebook(page_id: str, token: str, image_url: str, caption: str) -> tuple[str, str]:
     base = f"https://graph.facebook.com/{settings.meta_graph_version}"
-    resp = httpx.post(
-        f"{base}/{page_id}/photos",
-        data={"url": image_url, "caption": caption, "access_token": token},
-        timeout=30.0,
-    )
-    resp.raise_for_status()
+    # Fetch poster bytes locally and upload directly via multipart (immune to Meta URL crawler 400 errors)
+    img_bytes = b""
+    if image_url:
+        try:
+            dl_url = image_url
+            if "/media/" in image_url and settings.s3_endpoint:
+                rel = image_url.split("/media/", 1)[1]
+                dl_url = f"{settings.s3_endpoint.rstrip('/')}/{rel}"
+            dl = httpx.get(dl_url, timeout=20.0, follow_redirects=True)
+            if dl.status_code == 200 and dl.content:
+                img_bytes = dl.content
+        except Exception:
+            img_bytes = b""
+
+    if img_bytes:
+        resp = httpx.post(
+            f"{base}/{page_id}/photos",
+            data={"caption": caption, "access_token": token},
+            files={"source": ("pk24-poster.png", img_bytes, "image/png")},
+            timeout=45.0,
+        )
+    else:
+        resp = httpx.post(
+            f"{base}/{page_id}/photos",
+            data={"url": image_url, "caption": caption, "access_token": token},
+            timeout=30.0,
+        )
+    _raise_with_body(resp, "Facebook photo publish")
     data = resp.json()
     remote_id = data.get("post_id") or data["id"]
     return remote_id, f"https://www.facebook.com/{remote_id}"
@@ -46,7 +73,7 @@ def _publish_threads(user_id: str, token: str, image_url: str, caption: str) -> 
         data={"media_type": "IMAGE", "image_url": image_url, "text": caption[:500], "access_token": token},
         timeout=30.0,
     )
-    c_resp.raise_for_status()
+    _raise_with_body(c_resp, "Threads create")
     creation_id = c_resp.json()["id"]
 
     p_resp = httpx.post(
@@ -54,7 +81,7 @@ def _publish_threads(user_id: str, token: str, image_url: str, caption: str) -> 
         data={"creation_id": creation_id, "access_token": token},
         timeout=30.0,
     )
-    p_resp.raise_for_status()
+    _raise_with_body(p_resp, "Threads publish")
     remote_id = p_resp.json()["id"]
     return remote_id, f"https://www.threads.net/@pk24/post/{remote_id}"
 
